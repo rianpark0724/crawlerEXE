@@ -1,0 +1,31 @@
+{
+  "title": "삭제된 백업 · 복구 지점",
+  "layout": "news",
+  "deleted": true,
+  "darkness": true,
+  "trail": "antivirus.core",
+  "section": "보안",
+  "time": "삭제됨",
+  "author": "백신 로그",
+  "role": "자동 기록",
+  "lead": {
+    "image": "news/sighting_trail.png",
+    "caption": "격리 직전 저장된 화면",
+    "credit": "antivirus.core"
+  },
+  "blocks": [
+    [
+      "p",
+      "복구 지점: 마지막으로 정상이던 상태"
+    ],
+    [
+      "p",
+      "관련 기록: [[격리된 경로 · 접근 거부|시스템 복원]], [[격리된 경로 · 접근 거부|이전 버전]], [[antivirus.core|복구 경로]]"
+    ],
+    [
+      "p",
+      "여기서 코어로 돌아간다. 이번엔 도망칠 곳이 없다."
+    ]
+  ],
+  "related": []
+}

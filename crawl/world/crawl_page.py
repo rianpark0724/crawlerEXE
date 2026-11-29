@@ -56,13 +56,21 @@ class CrawlPage:
 
     def progress(self):
         # 전송 창: 0 → 1 (TRANSFER_TIME 동안 — 처음엔 빠르고 끝에서 느려지는 진짜 전송 막대처럼)
+        # 가로채기(hijack, 보스 직전): HIJACK_AT에서 멈춰 버림
         u = min(1.0, self.time / self.transfer_time())
-        return 1 - (1 - u) ** 2
+        k = 1 - (1 - u) ** 2
+        return min(k, config.HIJACK_AT) if self.info.get('hijack') else k
+
+    def hijack_stop(self):
+        # 가로채기: 막대가 HIJACK_AT에 닿는 시각 (1 − (1 − u)² = AT 를 u로 푼 값 × 전송 시간)
+        return (1 - (1 - config.HIJACK_AT) ** 0.5) * self.transfer_time()
 
     def transfer_time(self):
         return self.info.get('time', config.TRANSFER_TIME)    # 사이트가 정한 전송 시간 (데모는 짧게)
 
     def transfer_done(self):
+        if self.style == 'transfer' and self.info.get('hijack'):
+            return self.time >= self.hijack_stop() + config.HIJACK_STALL + config.HIJACK_ERROR   # 멈춤 → 오류 창 → 화면 전환
         return self.style == 'transfer' and self.time >= self.transfer_time() + config.TRANSFER_HOLD
 
     def draw(self, camera, fill=(None, 0.0)):
@@ -115,7 +123,8 @@ class CrawlPage:
         fill_rect(x, y, w, h, config.HUD_FIELD_BG)
         draw_rect(x, y, w, h, 1, config.WIKI_BORDER_STRONG)
         fill_rect(x, y + h - 34, w, 34, config.HUD_BAR_BG)                # 제목 줄
-        title = '다음 장소로 이동 중' if k < 1 else '이동 완료'
+        stalled = info_hijack = self.info.get('hijack') and self.time >= self.hijack_stop()
+        title = '다음 장소로 이동 중 (응답 없음)' if stalled else ('다음 장소로 이동 중' if k < 1 else '이동 완료')
         draw_static_text(x + 14, y + h - 26, title, 14, config.WIKI_TEXT, 1.0, 'bold')
         bx = x + w - 30                                                   # 닫기 X (눌리지 않는 장식)
         draw_line(bx, y + h - 22, bx + 10, y + h - 12, 1, config.HUD_LABEL)
@@ -142,7 +151,8 @@ class CrawlPage:
         draw_static_text(x + 24, fy - 40, pct, 20, config.WIKI_TEXT, 1.0, 'bold')
         by, bw = fy - 72, w - 48
         fill_rect(x + 24, by, bw, 18, config.HUD_BAR_BG)
-        fill_rect(x + 24, by, bw * k, 18, (60, 190, 90))
+        bar = (200, 60, 60) if stalled and int(self.time * 6) % 2 else (60, 190, 90)   # 멈추면 빨갛게 깜빡
+        fill_rect(x + 24, by, bw * k, 18, bar)
         for sx in range(0, int(bw * k), 16):                               # 흐르는 줄무늬
             off = (self.time * 40) % 16
             fill_rect(x + 24 + sx + off, by, 6, 18, (120, 230, 140), 0.35)
@@ -158,9 +168,28 @@ class CrawlPage:
             ry = by - 32 - i * 24
             draw_static_text(x + 24, ry, label, 13, config.HUD_LABEL)
             draw_static_text(x + 130, ry, value[:46], 13, config.WIKI_TEXT)
+        if info.get('hijack') and self.time >= self.hijack_stop() + config.HIJACK_STALL:
+            self.draw_hijack_error(x, y, w, h)                             # 오류 창 + 지직거림
         for i, name in enumerate(info.get('unlocks', [])):               # 이 사이트를 넘겨 새로 해금 (창 아래 금색)
             line = '새 크롤러 해금: %s — 홈의 크롤러 설치에서 고를 수 있음' % name
             draw_static_text((config.SCREEN_W - text_width(line, 16, 'bold')) / 2, y - 40 - i * 26, line, 16, config.COLOR_GOLD, 1.0, 'bold')
+
+    def draw_hijack_error(self, x, y, w, h):
+        # 전송 중 가로채기: 빨간 오류 창이 툭 튀어나오고 화면이 점점 심하게 지직거림 (보스 등장 직전)
+        from world.purge import draw_noise
+        t = self.time - self.hijack_stop() - config.HIJACK_STALL
+        k = min(1.0, t / config.HIJACK_ERROR)
+        draw_noise(0.3 + 0.7 * k)
+        ew, eh = 460, 150
+        ex, ey = x + (w - ew) / 2 + (4 if int(t * 30) % 3 == 0 else 0), y + h / 2 - eh / 2
+        fill_rect(ex + 6, ey - 6, ew, eh, (0, 0, 0), 0.6)
+        fill_rect(ex, ey, ew, eh, (30, 10, 12))
+        draw_rect(ex, ey, ew, eh, 2, config.COLOR_RED)
+        fill_rect(ex, ey + eh - 30, ew, 30, (150, 20, 28))
+        draw_static_text(ex + 12, ey + eh - 23, '전송 오류', 15, (255, 255, 255), 1.0, 'bold')
+        draw_static_text(ex + 20, ey + eh - 64, '알 수 없는 프로세스가 연결을 가로챘습니다.', 15, (255, 200, 200))
+        draw_static_text(ex + 20, ey + eh - 88, 'PROCESS: antivirus.core   CODE: 0x0BAD_C0DE', 12, (220, 150, 150), 1.0, 'mono')
+        draw_static_text(ex + 20, ey + 16, '격리 모드로 강제 전환합니다...', 13, config.COLOR_RED, 0.5 + 0.5 * (int(t * 4) % 2), 'bold')
 
     def draw_report(self, camera, fill):
         # 오류 보고서: 고정폭 글씨의 충돌 로그. 제목 줄 → 구분선 → 항목들(한 줄씩 나타남) → 구분선 → 버튼 칸

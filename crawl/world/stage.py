@@ -154,6 +154,8 @@ class Page:
         self.short_cards = layout.short_cards     # 쇼츠 카드 (동영상) — 있으면 카메라가 카드 단위로 넘어감
         self.baits = layout.baits           # 낚시 링크 조각 (x, y, w, h, 낚시 번호)
         self.deleted = doc.get('deleted', False)   # 삭제된 문서 (404): 위쪽 빨간 띠 + 가끔 지직거림
+        self.darkness = doc.get('darkness', False) # 이 문서만 암흑 (보스 추격 페이지)
+        self.trail = doc.get('trail')              # 빨간 '격리 경로' 링크의 대상 (보스 추격 — 이 링크를 따라가야 함)
         self.bait_urls = layout.bait_urls   # 낚시 번호 → 가짜 주소 (메일 피싱)
         self.sprung = {}                    # 낚시 번호 → [물고 난 뒤 지난 시간, 물린 x, 물린 y] (BAIT_REARM 동안 힘 빠짐)
         self.time = 0.0                     # 키워드 반짝임용

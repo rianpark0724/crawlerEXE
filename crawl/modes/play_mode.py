@@ -31,9 +31,9 @@ from world.shop_enemies import Captcha, Vaccine, StarThrower, StarShot, TimeDeal
 from world.video_enemies import AdBar, MiniPlayer, MiniWindow, Autoplay, Buffering, DoubleTap, SubscribeButton
 from world.mail_enemies import SpamSwarm, AttachBomb
 from world.darkness import Darkness
-from world.boss import VaccineCore, Shot
+from world.boss import VaccineCore, Shot, BossEye
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
-from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture
+from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture, blend_add
 from ui import debug_view
 import save
 
@@ -248,6 +248,12 @@ def open_doc(title):
         if isinstance(enemy, RefreshBand):
             enemy.reset()                           # 띠는 들어올 때마다 처음부터 (경고 없이 오지 않게)
     show_page(pages[title])
+    boss = boss_here()
+    if boss is not None and boss.hidden:
+        boss.come_back()                              # 추격을 마치고 돌아옴: 코어가 다시 조립됨
+        history.clear()
+    if page.trail and history and history[-1] == site['start']:
+        history.clear()                               # 추격 첫 페이지: '뒤로'로 아레나에 돌아가지 못하게
     if purge is not None:
         purge.enter(*page.spawn())                  # 완전 백신은 몇 초 뒤 같은 자리로 따라 들어옴
     if installer is not None:
@@ -265,7 +271,8 @@ def open_transfer():
     nxt = load_site(order[order.index(site['id']) + 1])
     info = {'from': 'crawl:/' + site['url'], 'to': 'crawl:/' + nxt['url'], 'items': data_count, 'names': list(visited),
             'time': site.get('transfer_time', config.TRANSFER_TIME),   # 데모 사이트는 짧게
-            'unlocks': [config.KIND_INFO[k]['name'] for k in site_unlocks]}   # 이 사이트를 넘겨 새로 해금된 크롤러
+            'unlocks': [config.KIND_INFO[k]['name'] for k in site_unlocks],   # 이 사이트를 넘겨 새로 해금된 크롤러
+            'hijack': nxt.get('hijack', False)}       # 다음이 보스: 전송이 중간에 멈추고 오류 창 → 빨간 화면 전환
     show_page(CrawlPage('transfer', [], [], 'transfer', info))
 
 
@@ -701,6 +708,8 @@ def check_hits():
             dangers += [('circle', (h.x, h.y, config.LIKE_R), h) for h in e.popping()]   # 펑 하는 하트
         elif isinstance(e, SpamSwarm):
             dangers += [('circle', (x, y, r), t) for x, y, r, t in e.hits()]   # 쫓아오는 봉투 행렬
+        elif isinstance(e, BossEye):
+            dangers += [('circle', (x, y, r), s) for x, y, r, s in e.hits()]   # 추격 페이지 보스 눈의 탄
         elif isinstance(e, VaccineCore):
             dangers += [('circle', (x, y, r), s) for x, y, r, s in e.hits()]   # 격리 탄 · 빔 · 격리 구역
             dangers += [('circle', (*v.tip(), config.VAC_TIP_R), v) for v in e.stabbing()]   # 소환한 백신 바늘
@@ -761,6 +770,37 @@ def mouse_world():
     return camera.to_world(*view_to_texture(mouse_x, mouse_y, fx, fy - camera.y, scale, ox, oy))
 
 
+def draw_trail():
+    # 보스가 지나간 링크: 빨간 점선 밑줄이 깜빡이고 위에 '격리 경로' 꼬리표 + 빛 — 이 링크를 먹고 갉아야 따라감
+    if isinstance(page, CrawlPage) or not page.trail:
+        return
+    blink = 0.5 + 0.5 * math.sin(play_time * 6)
+    for x, y, w, h, text, target, lid in page.links:
+        if target != page.trail:
+            continue
+        sy = y - camera.y
+        blend_add(True)
+        fill_circle(x + w / 2, sy + h / 2, 40, (255, 40, 40), 0.12 + 0.1 * blink)
+        blend_add(False)
+        for k in range(0, int(w), 10):
+            fill_rect(x + k, sy - 4, 6, 2, config.COLOR_RED, 0.5 + 0.5 * blink)
+        draw_static_text(x, sy + h + 4, '격리 경로', 11, config.COLOR_RED, 0.6 + 0.4 * blink, 'bold')
+
+
+def update_boss_flow():
+    # 보스 흐름 (S16-5): 도망 연출이 끝나면 추격 경로 첫 문서로, 격파 연출이 끝나면 탈출(마지막 사이트 → 깔때기)
+    boss = boss_here()
+    if boss is None or opening is not None or lost:
+        return
+    if boss.escape_done():
+        route = config.CHASE_ROUTES[min(boss.phase - 2, len(config.CHASE_ROUTES) - 1)]   # 과부하로 이미 다음 페이즈
+        boss.hide()
+        start_opening(('doc', route[0], False), (boss.x - 20, boss.y - 20, 40, 40), config.COLOR_RED)
+    elif boss.defeat_done():
+        boss.dying = None
+        start_opening(('complete',), (boss.x - 40, boss.y - 40, 80, 80), config.COLOR_GOLD)
+
+
 def boss_here():
     # 지금 문서의 보스 코어 (아레나가 아니면 None)
     if isinstance(page, CrawlPage):
@@ -770,7 +810,7 @@ def boss_here():
 
 def is_dark():
     # 지금 문서가 암흑 모드인지 (사이트 설정 darkness, crawl:// 페이지는 아님)
-    return site is not None and site.get('darkness') and not isinstance(page, CrawlPage)
+    return site is not None and not isinstance(page, CrawlPage) and (site.get('darkness') or page.darkness)
 
 
 def update_autoplay():
@@ -1443,6 +1483,10 @@ def update():
     if any(isinstance(e, Buffering) and e.inside(body.segs[0].x, body.segs[0].y) for e in page.enemies):
         body.burden += config.BUF_SLOW / config.COMMENT_SLOW   # 버퍼링 원 안: 끈적하게 느려짐 (댓글 벌레와 같은 느려짐 식)
     update_autoplay()
+    update_boss_flow()                                # 보스: 도망 → 추격 / 격파 → 탈출
+    boss = boss_here()
+    if boss is not None and boss.intro is not None:
+        body.stun = max(body.stun, 0.1)               # 등장 연출 동안 크롤러는 멈춰 지켜봄
     update_hook(game_framework.frame_time)            # 피싱 낚싯줄 (메일)
     darkness.update(game_framework.frame_time)        # 착지 섬광이 줄어듦
     ingest.update(game_framework.frame_time, body)    # 날아가는 글자, 도착하면 꿀꺽·저장
@@ -1477,7 +1521,7 @@ def update():
     if isinstance(page, CrawlPage) and page.transfer_done() and opening is None:
         # 전송 끝: 전송 창 가운데에서 다음 사이트 창이 열린다
         rect = (config.SCREEN_W / 2 - 40, page.height / 2 - 40, 80, 40)
-        start_opening(('next',), rect, config.COLOR_GREEN)
+        start_opening(('next',), rect, config.COLOR_RED if page.info.get('hijack') else config.COLOR_GREEN)
     if cleared and clear_spot is not None and not isinstance(page, CrawlPage):
         clear_timer -= game_framework.frame_time      # 키워드를 먹고 잠시 뒤 그 자리에서 탈출 창
         if clear_timer <= 0:
@@ -1750,6 +1794,7 @@ def draw():
         draw_circle(x, y - camera.y, max(2, r), 2, color, (1 - k) * (1.0 if hit else 0.4))
     if is_dark():
         darkness.draw(camera, body, page)             # 암흑 모드: 발 주변만 보이고 나머지는 까맘 (HUD·알림은 그 위)
+        draw_trail()                                  # 보스 추격: 빨간 '격리 경로' 링크 (어둠 속에서도 깜빡임)
         for enemy in page.enemies:
             if hasattr(enemy, 'draw_warn'):
                 enemy.draw_warn(camera)               # 적의 경고(점선·화살표·떨어질 자리·빨간 눈)는 어둠 속에서도 보임
@@ -1786,7 +1831,10 @@ def draw():
         fx, fy, scale, ox, oy = boss.cam_view()            # 보스 카메라: 코어와 크롤러 사이를 따라가며 살짝 확대 + 흔들림
         end_view(fx, fy - camera.y, scale, ox, oy, boss.draw_backdrop)
         boss.draw_glare()                             # 빔 순간 번쩍임
-        boss.draw_panel()                             # 보스 이름 + 보호 단계 (화면 아래에 고정, 흔들리지 않음)
+        if boss.intro is not None:
+            boss.draw_intro_text()                    # 등장: 어둠 · 오류 느낌의 보스 이름
+        else:
+            boss.draw_panel()                         # 보스 이름 + 보호 단계 (화면 아래에 고정, 흔들리지 않음)
     if opening is not None:
         draw_opening()
     if fade > 0:                          # 문서를 막 옮겼으면 배경색에서 밝아진다
@@ -1798,6 +1846,8 @@ def draw():
     markers = [(y + h / 2, config.COLOR_ORANGE) for key, (x, y, w, h), a, t in chew_spots()]   # 갉을 수 있는 곳 (주황 점)
     draw_scrollbar(camera, page.height, markers)    # HUD — 화면 좌표
     goal_text = goal['keyword'] + ('  (찾음)' if cleared else '')
+    if site.get('boss_goal'):
+        goal_text = site['boss_goal']                 # 보스 사이트: 키워드 대신 목표 문구 (예: 거대 백신 격파)
     if goal_reveal[0] is not None and goal_reveal[0] < config.GOAL_IN + config.GOAL_HOLD + config.GOAL_FLY:
         goal_text = ''                                # 목표가 아직 날아오는 중: 목표칸은 비워 둠
     url = page.url if isinstance(page, CrawlPage) else site['url'] + page.title
