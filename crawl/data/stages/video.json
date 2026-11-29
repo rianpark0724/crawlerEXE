@@ -1,0 +1,20 @@
+{
+  "id": "video",
+  "name": "동영상",
+  "url": "/video/",
+  "layout": "video",
+  "pages_dir": "video",
+  "start": "크롤러 처음 키워봤습니다 · 사각형 지네 입양 브이로그",
+  "targets": [
+    {
+      "page": "링크 먹는 사각형 실제로 찍혔습니다 (제보 영상 분석)",
+      "keyword": "잔상"
+    }
+  ],
+  "min_pages": 2,
+  "min_hops": 2,
+  "page_quota": 3,
+  "par_time": 150,
+  "dark": true,
+  "pages": {}
+}
