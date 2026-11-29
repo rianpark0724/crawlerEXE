@@ -29,22 +29,34 @@
     "삭제된 문서 · 우리 동네 고양이 지도": {
       "enemies": {
         "revert": 1
+      },
+      "parts": {
+        "long": 1
       }
     },
     "삭제된 기사 · 시내버스 노선 개편 안내": {
       "enemies": {
         "comments": 1
+      },
+      "parts": {
+        "spike": 1
       }
     },
     "판매 중지 · 접이식 캠핑 의자 경량형": {
       "enemies": {
         "cart": 1
+      },
+      "parts": {
+        "plain": 1
       }
     },
     "삭제된 동영상 · 자취방 랜선 집들이": {
       "enemies": {
         "adbar": 1,
         "subscribe": 1
+      },
+      "parts": {
+        "plain": 1
       }
     },
     "휴지통 · 동창회 단체 메일": {

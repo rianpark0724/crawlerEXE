@@ -210,6 +210,24 @@ class Body:
             self.give_ability(seg.legs, ability)
         self.update_legs(0.0)                            # 새 다리 두 개를 바로 바닥에 놓는다
 
+    def heal_legs(self):
+        # 사이트를 넘어갈 때 (S19): 다리만 잘리고 남은 마디에 빠진 다리를 다시 붙임 (왼쪽·오른쪽 한 쌍씩, 능력 없는 보통 다리).
+        # 돌려주는 값: 다시 붙인 다리 수
+        n = 0
+        for seg in self.segs:
+            sides = {leg.side for leg in seg.legs}
+            for side in (+1, -1):
+                if side not in sides:
+                    seg.legs.append(Leg(side))
+                    n += 1
+            if len(seg.legs) == 2:
+                seg.legs[0].partner, seg.legs[1].partner = seg.legs[1], seg.legs[0]   # 짝을 다시 이어 절뚝임이 사라짐
+            if n:
+                seg.squash = config.GROW_POP
+        if n:
+            self.update_legs(0.0)                          # 새 다리를 바로 바닥에
+        return n
+
     def wave_length(self):
         # 파동 전체 시간: 마지막 마디가 굳기 시작하는 시각 + 무적 시간
         return (len(self.segs) - 1) * config.WAVE_STEP + config.WAVE_HOLD

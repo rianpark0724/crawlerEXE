@@ -25,6 +25,7 @@ class OrbBody(Body):
         super().__init__(x, y, 1)
         seg = self.segs[0]
         seg.legs = [Leg(1 if k % 2 == 0 else -1) for k in range(config.ORB_START_LEGS)]
+        self.leg_goal = config.ORB_START_LEGS       # 지금까지 가장 많았던 다리 수 — 사이트를 넘어가면 여기까지 회복
         self.pair_legs()
         self.stagger_gap = float('inf')      # 비틀거림 없음
         self.update_legs(0.0)
@@ -45,11 +46,24 @@ class OrbBody(Body):
         # 다리 파츠 = 다리 +1만 (둘레 간격은 매 프레임 다리 수로 다시 나눔). 능력 파츠면 그 다리에 능력
         leg = Leg(1 if len(self.all_legs()) % 2 == 0 else -1)
         self.segs[0].legs.append(leg)
+        self.leg_goal = max(self.leg_goal, len(self.segs[0].legs))
         if ability:
             self.give_ability([leg], ability)
         self.pair_legs()
         self.segs[0].squash = config.GROW_POP
         self.update_legs(0.0)
+
+    def heal_legs(self):
+        # 원형: 다리가 둘레에 고르게 붙으므로 '빠진 자리'가 없음 → 가장 많았던 다리 수(leg_goal)까지 다시 채움
+        n = 0
+        while len(self.segs[0].legs) < self.leg_goal:
+            self.segs[0].legs.append(Leg(1 if len(self.segs[0].legs) % 2 == 0 else -1))
+            n += 1
+        if n:
+            self.pair_legs()
+            self.segs[0].squash = config.GROW_POP
+            self.update_legs(0.0)
+        return n
 
     def cut_leg(self, leg, from_x, from_y):
         super().cut_leg(leg, from_x, from_y)

@@ -174,9 +174,14 @@ def restart_site():
 
 
 def next_site():
-    # 다음 사이트로: 몸·데이터를 그대로 가지고 (이번 판의 사이트 순서)
+    # 다음 사이트로: 몸·데이터를 그대로 가지고 (이번 판의 사이트 순서). 다리만 잘린 마디에는 다리가 다시 자람 (S19)
     order = stage_order
-    enter_site(order[order.index(site['id']) + 1])
+    healed = body.heal_legs() if body is not None else 0
+    enter_site(order[order.index(site['id']) + 1])     # (체크포인트는 다시 자란 몸으로)
+    if healed:
+        head = body.segs[0]
+        messages.append([head.x, head.y + 30, '다리 회복 +%d' % healed, 0.0])
+        sound.play('grow')
 
 
 def open_home():
@@ -235,14 +240,14 @@ def open_doc(title):
             doc = mark_goal(doc, goal['keyword'], goal.get('slot'))   # 목표 문서: 키워드 자리 중 하나를 금색 키워드로 (데모는 정해 둔 자리)
         layout = LAYOUTS[doc.get('layout', site['layout'])]   # 문서에 layout이 있으면 그 모양 (404: 지나온 사이트들의 잔해)
         pages[title] = Page(doc, set(site['docs']), layout)  # 링크 색은 사이트의 문서 제목으로, 모양은 사이트(또는 문서) layout으로
+        if warm_canvas[0] is None:
+            warm_canvas[0] = new_canvas()
+        pages[title].prewarm(warm_canvas[0])         # 그림·글자를 미리 (처음 화면에 나올 때 멈칫하지 않게)
         setup = site['pages'].get(title, {})
         counts = setup.get('enemies', {})           # 이 문서의 적 종류별 개수
         if title == site['start'] and site.get('safe_start', True):   # 사이트 첫 문서에는 적이 없다 (숨 돌리기) — 보너스(타임딜)만 남김 (데모는 끌 수 있음)
             counts = {k: n for k, n in counts.items() if k in config.START_SAFE_KINDS}
             setup = {}
-        if warm_canvas[0] is None:
-            warm_canvas[0] = new_canvas()
-        pages[title].prewarm(warm_canvas[0])         # 그림·글자를 미리 (처음 화면에 나올 때 멈칫하지 않게)
         pages[title].enemies = place_enemies(pages[title], counts)
         pages[title].enemies += place_walls(pages[title], setup.get('protect', 0))   # 보호된 문단
         for beam in setup.get('beams', []):         # 새로 고침 띠 (주기·어긋남은 문서 설정)
@@ -826,6 +831,8 @@ def update_boss_flow():
 
 def music_now():
     # 지금 켤 배경음 층과 바뀌는 시간 → (층 목록, 초, 크기 배율)
+    if paused[0]:
+        return config.BGM_REST, config.BGM_PAUSE_FADE, 1.0   # ESC 일시정지: 첫 층(pad)만
     if isinstance(page, CrawlPage):
         if page.style == 'transfer':
             if page.info.get('hijack') and page.time >= page.hijack_stop():
@@ -833,7 +840,7 @@ def music_now():
                 if t >= 0 and (t < dt or int(t / config.HIJACK_BEEP) != int((t - dt) / config.HIJACK_BEEP)):
                     sound.play('error')               # 오류 창: HIJACK_BEEP초마다 삑삑
                 return [], 0.12, 1.0                   # 가로채기: 전송이 멈추는 순간 음악이 툭 끊김
-            return config.BGM_SITES.get(site['id'], ['pad']) if site else ['pad'], None, config.BGM_TRANSFER_DUCK
+            return config.BGM_REST, None, 1.0          # 스테이지를 넘어가는 전송 창: 첫 층(pad)만
         return config.BGM_SITES['final' if page.title == 'final' else 'home'], None, 1.0
     boss = boss_here()
     if site and site['id'] == 'core':
@@ -1863,6 +1870,12 @@ def draw():
         k = 1 - clear_timer / config.CLEAR_DELAY
         for r in (k, k * 0.6):
             draw_circle(x + w / 2, y + h / 2 - camera.y, 6 + config.CLEAR_FX_R * r, 3, config.COLOR_GOLD, 1 - k)
+    if is_dark():
+        darkness.draw(camera, body, page)             # 암흑 모드: 발 주변만 보이고 나머지는 까맘 — 크롤러·일시정지 화면·HUD는 그 위 (가려지지 않게)
+        draw_trail()                                  # 보스 추격: 빨간 '격리 경로' 링크 (어둠 속에서도 깜빡임)
+        for enemy in page.enemies:
+            if hasattr(enemy, 'draw_warn'):
+                enemy.draw_warn(camera)               # 적의 경고(점선·화살표·떨어질 자리·빨간 눈)는 어둠 속에서도 보임
     if paused[0]:
         draw_pause()                                  # 멈춘 세상 위 어두운 막 + 칸 (크롤러는 그 위에)
     body.draw(camera)                                 # (깔때기 주둥이 속으로 들어간 마디는 그리지 않음)
@@ -1876,12 +1889,6 @@ def draw():
         color = config.ABILITY[kind][0]
         r = config.SPIKE_R * k if kind == 'spike' else config.MAG_R * (1 - k)
         draw_circle(x, y - camera.y, max(2, r), 2, color, (1 - k) * (1.0 if hit else 0.4))
-    if is_dark():
-        darkness.draw(camera, body, page)             # 암흑 모드: 발 주변만 보이고 나머지는 까맘 (HUD·알림은 그 위)
-        draw_trail()                                  # 보스 추격: 빨간 '격리 경로' 링크 (어둠 속에서도 깜빡임)
-        for enemy in page.enemies:
-            if hasattr(enemy, 'draw_warn'):
-                enemy.draw_warn(camera)               # 적의 경고(점선·화살표·떨어질 자리·빨간 눈)는 어둠 속에서도 보임
     if final_page:
         grinder.draw_over(camera)                     # 깔때기 벽·주둥이가 크롤러 위 + 흘러내리는 데이터 + 눈알
         grinder.draw_panel(play_time, final_time)
