@@ -152,6 +152,7 @@ class Page:
         self.sub_spot = layout.sub_spot           # 구독 단추 자리 (동영상)
         self.short_cards = layout.short_cards     # 쇼츠 카드 (동영상) — 있으면 카메라가 카드 단위로 넘어감
         self.baits = layout.baits           # 낚시 링크 조각 (x, y, w, h, 낚시 번호)
+        self.deleted = doc.get('deleted', False)   # 삭제된 문서 (404): 위쪽 빨간 띠 + 가끔 지직거림
         self.bait_urls = layout.bait_urls   # 낚시 번호 → 가짜 주소 (메일 피싱)
         self.sprung = {}                    # 낚시 번호 → [물고 난 뒤 지난 시간, 물린 x, 물린 y] (BAIT_REARM 동안 힘 빠짐)
         self.time = 0.0                     # 키워드 반짝임용
@@ -275,6 +276,8 @@ class Page:
                 glow = 0.75 + 0.25 * math.sin(self.time * config.GOAL_PULSE)
                 draw_static_text(x, y - camera.y, text, size, config.COLOR_GOLD, glow, 'bold')
                 draw_line(x, y - camera.y - 2, x + text_width(text, size, 'bold'), y - camera.y - 2, 2, config.COLOR_GOLD, glow)
+        if self.deleted:
+            self.draw_deleted(camera)
         for part in self.parts:                    # 다리 파츠 (페이지 글 위, 크롤러 아래)
             if not part.taken and bottom - 20 <= part.y <= top + 20:
                 part.draw(camera)
@@ -285,6 +288,22 @@ class Page:
         for x, y, age in self.bursts:
             k = age / config.COLLECT_FX_TIME
             draw_circle(x, y - camera.y, 4 + config.COLLECT_FX_R * k, 2, self.style.LINK, 1 - k)
+
+    def draw_deleted(self, camera):
+        # 삭제된 문서: 머리글 바로 아래 빨간 띠 '404 Not Found' + 화면 곳곳에 가로로 어긋나는 지직 줄 (DELETED_GLITCH마다 바뀜)
+        y = self.height - config.DELETED_BAR_TOP - camera.y
+        if -40 < y < config.SCREEN_H:
+            fill_rect(0, y, config.SCREEN_W, config.DELETED_BAR_H, (120, 20, 24), 0.92)
+            draw_static_text(24, y + 8, '404 Not Found', 16, (255, 255, 255), 1.0, 'bold')
+            draw_static_text(170, y + 9, '이 페이지는 삭제되었습니다 — 남은 조각만 크롤링할 수 있습니다', 13, (240, 200, 200))
+        seed = int(self.time / config.DELETED_GLITCH)
+        for k in range(4):                                  # 지직 줄: 무작위 높이·폭 (같은 순간엔 같은 모양)
+            h = (seed * 7919 + k * 104729) % 1000 / 1000
+            if h < 0.45:
+                continue
+            gy = (h * 997 % 1) * config.SCREEN_H
+            gx = (h * 571 % 1) * config.SCREEN_W * 0.6
+            fill_rect(gx, gy, config.SCREEN_W * (0.2 + h * 0.4), 2 + k, (255, 60, 80) if k % 2 else (80, 220, 255), 0.25)
 
     def draw_bait(self, x, y, text, size, bid, camera, a):
         # 낚시 링크: 평소엔 파란 링크와 똑같다. 가끔 아주 잠깐 빨갛게 지직거리는 게 유일한 티 (읽고 피하는 적)

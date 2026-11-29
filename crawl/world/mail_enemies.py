@@ -159,6 +159,14 @@ class SpamSwarm:
         for t in self.trains:
             t.draw(camera)
 
+    def draw_warn(self, camera):
+        # 암흑 모드: 들어올 가장자리 경고는 어둠 위에, 맨 앞 봉투는 빨간 점으로
+        for t in self.trains:
+            if t.state == 'warn':
+                t.draw(camera)
+            else:
+                fill_rect(t.x - 3, t.y - camera.y - 3, 6, 6, SPAM_RED, 0.8)
+
 
 class AttachBomb:
     # 첨부파일 폭탄 (메일 읽기 화면): 첨부 하나가 사실 '.exe' — 쉬었다가 실행 게이지가 차면(경고) 그 자리에서 둥근 충격파가 퍼짐.

@@ -1,0 +1,56 @@
+{
+  "id": "404",
+  "name": "404",
+  "url": "/404/",
+  "layout": "wiki",
+  "pages_dir": "404",
+  "start": "404 Not Found",
+  "targets": [
+    {
+      "page": "삭제된 동영상 · 자취방 랜선 집들이",
+      "keyword": "조명"
+    },
+    {
+      "page": "휴지통 · 동창회 단체 메일",
+      "keyword": "분식집"
+    },
+    {
+      "page": "삭제된 문서 · 우리 동네 고양이 지도",
+      "keyword": "세탁소"
+    }
+  ],
+  "min_pages": 3,
+  "min_hops": 2,
+  "page_quota": 3,
+  "par_time": 210,
+  "dark": true,
+  "darkness": true,
+  "pages": {
+    "삭제된 문서 · 우리 동네 고양이 지도": {
+      "enemies": {
+        "revert": 1
+      }
+    },
+    "삭제된 기사 · 시내버스 노선 개편 안내": {
+      "enemies": {
+        "comments": 1
+      }
+    },
+    "판매 중지 · 접이식 캠핑 의자 경량형": {
+      "enemies": {
+        "cart": 1
+      }
+    },
+    "삭제된 동영상 · 자취방 랜선 집들이": {
+      "enemies": {
+        "adbar": 1,
+        "subscribe": 1
+      }
+    },
+    "휴지통 · 동창회 단체 메일": {
+      "enemies": {
+        "spam": 1
+      }
+    }
+  }
+}

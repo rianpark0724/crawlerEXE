@@ -224,7 +224,8 @@ def open_doc(title):
         doc = site['docs'][title]
         if title == goal['page']:
             doc = mark_goal(doc, goal['keyword'], goal.get('slot'))   # 목표 문서: 키워드 자리 중 하나를 금색 키워드로 (데모는 정해 둔 자리)
-        pages[title] = Page(doc, set(site['docs']), LAYOUTS[site['layout']])  # 링크 색은 사이트의 문서 제목으로, 모양은 사이트 layout으로
+        layout = LAYOUTS[doc.get('layout', site['layout'])]   # 문서에 layout이 있으면 그 모양 (404: 지나온 사이트들의 잔해)
+        pages[title] = Page(doc, set(site['docs']), layout)  # 링크 색은 사이트의 문서 제목으로, 모양은 사이트(또는 문서) layout으로
         setup = site['pages'].get(title, {})
         counts = setup.get('enemies', {})           # 이 문서의 적 종류별 개수
         if title == site['start'] and site.get('safe_start', True):   # 사이트 첫 문서에는 적이 없다 (숨 돌리기) — 보너스(타임딜)만 남김 (데모는 끌 수 있음)
@@ -1712,6 +1713,9 @@ def draw():
         draw_circle(x, y - camera.y, max(2, r), 2, color, (1 - k) * (1.0 if hit else 0.4))
     if is_dark():
         darkness.draw(camera, body, page)             # 암흑 모드: 발 주변만 보이고 나머지는 까맘 (HUD·알림은 그 위)
+        for enemy in page.enemies:
+            if hasattr(enemy, 'draw_warn'):
+                enemy.draw_warn(camera)               # 적의 경고(점선·화살표·떨어질 자리·빨간 눈)는 어둠 속에서도 보임
     if final_page:
         grinder.draw_over(camera)                     # 깔때기 벽·주둥이가 크롤러 위 + 흘러내리는 데이터 + 눈알
         grinder.draw_panel(play_time, final_time)

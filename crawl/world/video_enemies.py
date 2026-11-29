@@ -96,6 +96,12 @@ class AdBar:
         for b in self.bars:
             b.draw(camera)
 
+    def draw_warn(self, camera):
+        # 암흑 모드: 노란 점선 경고만 어둠 위에
+        for b in self.bars:
+            if b.state == 'warn':
+                b.draw(camera)
+
 
 def page_images(page):
     # 문서에 놓인 그림 [(가운데 x, 가운데 y, 파일 이름)] — 첫 번째가 플레이어 화면
@@ -470,6 +476,12 @@ class SubscribeButton:
             self.fx, self.fy = self.x, self.y
             self.tx, self.ty = self.x + dx * k, self.y + dy * k
             self.state, self.t = 'aim', config.SUB_AIM
+
+    def draw_warn(self, camera):
+        # 암흑 모드: 떨어질 자리(빨간 원)는 어둠 속에서도 보임
+        if self.state in ('aim', 'hop'):
+            k = 0.4 if self.state == 'aim' else 0.4 + 0.6 * (1 - self.t / config.SUB_HOP)
+            draw_circle(self.tx, self.ty - camera.y, config.SUB_R, 2, config.COLOR_RED, k)
 
     def stun(self, time):
         # SPIKE: 멈칫 (뛰던 중이면 그 자리에 내려앉음)

@@ -578,6 +578,9 @@ DARK_FLASH_T = 0.35       # 착지 섬광이 줄어드는 시간 (초)
 DARK_ALPHA = 0.97         # 가장 어두운 곳의 어둡기 (1 = 완전히 까맘)
 DARK_STEPS = 8            # 어둡기 단계 수 (같은 단계끼리 이어 그림)
 DARK_LINK_GLOW = 0.22     # 어둠 속 파란 링크가 비치는 밝기
+DELETED_BAR_TOP = 96      # 삭제된 문서 띠: 페이지 맨 위에서 이만큼 아래 (머리글 바로 밑, px)
+DELETED_BAR_H = 34        # 띠 높이 (px)
+DELETED_GLITCH = 0.18     # 지직 줄 모양이 바뀌는 간격 (초)
 SHORT_H = 450             # 쇼츠 카드 높이 (px, 9:16) — 화면에 카드 하나가 가운데
 SHORT_W = SHORT_H * 9 // 16
 SHORT_GAP = 24            # 카드 사이 틈 (px). 한 번 넘길 때 SHORT_H + SHORT_GAP만큼 → 화면 아래쪽 (보이는 창 − 넘김) px만 안전

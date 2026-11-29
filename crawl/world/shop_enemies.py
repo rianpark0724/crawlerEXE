@@ -606,3 +606,9 @@ class CartRush:
     def draw(self, camera):
         for c in self.carts:
             c.draw(camera)
+
+    def draw_warn(self, camera):
+        # 암흑 모드: 경고(화살표·점선)만 어둠 위에
+        for c in self.carts:
+            if c.state == 'warn':
+                c.draw(camera)

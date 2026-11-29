@@ -152,6 +152,12 @@ def place_walls(page, count):
 class RevertBot:
     # 되돌리기 봇: 평소엔 제자리. 링크를 먹으면 깨어나 크롤러의 발자국을 되짚어 따라오고(S09-2),
     # 먹힌 링크 자리를 지나면 그 링크를 되돌린다(S09-3)
+    def draw_warn(self, camera):
+        # 암흑 모드: 깨어 있으면 빨간 눈만 어둠 속에서 보임
+        if self.state != 'idle':
+            fill_circle(self.x, self.y - camera.y, 4, config.COLOR_RED, 0.9)
+            draw_circle(self.x, self.y - camera.y, 9, 1, config.COLOR_RED, 0.4)
+
     def __init__(self, x, y):
         self.x, self.y = x, y
         self.home_x, self.home_y = x, y      # 제자리 (길을 잃으면 돌아옴)
