@@ -6,7 +6,7 @@ import math
 import random
 
 from pico2d import get_events
-from sdl2 import (SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDL_MOUSEMOTION,
+from sdl2 import (SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F12, SDL_MOUSEMOTION,
                   SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT)
 
 import config
@@ -23,13 +23,15 @@ from world.enemies import place_enemies, place_walls, draw_revert_arrow, Refresh
 from world.collision import leg_hit, circle_circle, circle_rect, leg_hit_rect
 from world.hole import draw_hole, BitLeak
 from world.grinder import Grinder, Eye
+from world.wizard import Wizard
 from world.purge import FullVaccine, Installer, draw_noise
 from world.comments import CommentNest
 from world.ads import AdSpawner
 from world.shop_enemies import Captcha, Vaccine, StarThrower, StarShot, TimeDeal, Recommender, Cart, CartRush
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
-from ui.draw import draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom
+from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom
 from ui import debug_view
+import save
 
 mouse_x, mouse_y = 0.0, 0.0   # 커서 위치 (화면 좌표, y 위로 증가) — 커서 그리기용
 target_x, target_y = 0.0, 0.0 # 커서 위치 (월드 좌표) — 크롤러 목표
@@ -64,6 +66,8 @@ next_doc = None               # 이번 프레임에 다 채운 칸 (할 일, 칸
 opening = None                # 새 창이 열리는 중: {'action', 'name'(창 제목), 'url', 'rect'(시작 칸, 월드), 'color', 't'}
 checkpoint = None             # 지금 사이트에 들어올 때의 {몸, 데이터, 저장 조각} — 죽으면 여기서 다시
 stage_order = config.STAGE_ORDER   # 이번 판의 사이트 순서 (데모 판이면 DEMO_ORDER)
+wiz_seen = [False]            # 설치 마법사 준비 창(로딩)은 처음 한 번만
+wiz = None                    # 크롤러 설치 마법사 상태 (crawl://install에 있는 동안) — 아래 open_install
 crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 / 'tri' 삼각형 / 'orb' 원형) — python main.py tri
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
@@ -91,8 +95,14 @@ def init(start='home', kind=None):
     # 새 판: crawl://home에서 시작 (개발용으로 사이트 이름을 주면 그 사이트부터).
     # 몸·데이터·시간은 판 전체에 이어진다 — 사이트를 넘어가도 그대로 (S10-7). kind: 크롤러 종류 (없으면 그대로)
     global mouse_x, mouse_y, left_down, body, data_count, ingest, play_time, crawler_kind
+    global wiz
+    wiz = None
     if kind is not None:
         crawler_kind = kind
+    elif start == 'home':
+        save.load()
+        last = save.data['kind']
+        crawler_kind = last if last in config.CRAWLER_KINDS and save.unlocked(last) else 'box'   # 마지막으로 설치한 크롤러
     left_down = False
     body = None                                     # 새 판: 시작 마디 수로
     data_count, play_time = 0, 0.0
@@ -165,7 +175,12 @@ def open_home():
              ('  →  '.join(names), 20, config.COLOR_SKY, True),
              ('사이트마다 목표 키워드를 찾아 먹으면 다음 사이트로 — 몸과 데이터는 이어집니다', 14, config.HUD_LABEL, False),
              ('마우스 이동 · 좌클릭 질주 · 우클릭 WAVE 돌진 · 발로 링크를 밟아 먹기', 13, config.HUD_LABEL, False)]
+    best = save.data['best']
+    if best:
+        lines.append(('최고 기록 %s점 · %s · %d:%02d' % ('{:,}'.format(best['score']), config.KIND_INFO[best['kind']]['name'],
+                                                    best['time'] // 60, best['time'] % 60), 14, config.COLOR_GOLD, False))
     slots = [{'label': '크롤링 시작', 'key': 'start', 'action': ('start',), 'enabled': True},
+             {'label': '크롤러 설치', 'key': 'install', 'action': ('install',), 'enabled': True},
              {'label': '종료', 'key': 'quit', 'action': ('quit',), 'enabled': True}]
     show_page(CrawlPage('home', lines, slots))
 
@@ -283,6 +298,9 @@ def update_final():
     if grinder.state == 'done' and final_time is None:
         final_time = play_time                        # 다 짜냄: 여기서 시간이 멈춤
         respawn_t = config.EYE_POP_DELAY
+        total = grinder.score_data() + grinder.score_legs() + grinder.time_bonus(final_time)
+        if not save.dev_unlock[0]:
+            grinder.best, grinder.unlocks = save.record_run(crawler_kind, total, final_time)   # 최고 기록·해금 저장
     if final_time is not None and respawn_t > 0:
         respawn_t -= game_framework.frame_time
         if respawn_t <= 0:
@@ -290,6 +308,208 @@ def update_final():
             page.slots = [{'label': '처음부터', 'key': 'start', 'action': ('start',), 'enabled': True},
                           {'label': '홈', 'key': 'home', 'action': ('home',), 'enabled': True}]
             page.lines = []                           # 칸이 제목 자리에 오므로 제목은 치움 (점수판은 남음)
+
+
+def kind_locked(kind):
+    return not save.unlocked(kind)
+
+
+def new_crawler(kind, x, y):
+    return {'tri': TriBody, 'orb': OrbBody}.get(kind, Body)(x, y)
+
+
+def make_preview(kind):
+    # 미리보기 크롤러: 미리보기 칸 가운데에서 혼자 움직이는 몸 (착지 이벤트 없음)
+    x, y, w, h = page.wizard.preview_rect()
+    return new_crawler(kind, x + w / 2, y + h / 2 + 30)
+
+
+def open_install():
+    # crawl://install — 크롤러 설치 마법사 (S13). 옛 몸은 마디째 흩어지고 눈만 남아 버튼 위에 서서 누른다
+    # 단계: loading(준비 창) → opening(창이 커짐) → welcome → select → confirm → build → done
+    global wiz
+    wpage = CrawlPage('install', [], [], 'install', {})
+    wpage.wizard = Wizard(wpage.height)
+    show_page(wpage)
+    head = body.segs[0]
+    debris = [[seg.x, seg.y, random.uniform(-160, 160), random.uniform(40, 200), seg.angle, body.seg_size(i), 0.0]
+              for i, seg in enumerate(body.segs)]
+    body.hide_below = float('inf')                  # 옛 몸은 안 보임 (흩어지는 조각으로 대신 그림)
+    body.eye_out = True
+    first = not wiz_seen[0]                          # 준비 창(로딩)은 처음 한 번만, 그 뒤엔 창이 바로 열림
+    wiz_seen[0] = True
+    wiz = {'sel': config.CRAWLER_KINDS.index(crawler_kind), 'state': 'loading' if first else 'opening', 't': 0.0,
+           'old_body': body,
+           'eye': Eye(head.x, head.y, splash=False), 'debris': debris, 'preview': None, 'pt': 0.0, 'new': None,
+           'fly': None, 'log': []}
+    wizard_info()
+
+
+def wizard_go(state):
+    # 단계 바꾸기 + 그 단계의 칸(버튼·목록 줄)
+    wiz['state'], wiz['t'] = state, 0.0
+    kind = config.CRAWLER_KINDS[wiz['sel']]
+    if state in ('select', 'confirm') and (wiz['preview'] is None or wiz.get('preview_kind') != kind):
+        wiz['preview'], wiz['preview_kind'], wiz['pt'] = make_preview(kind), kind, 0.0
+    page.slots = page.wizard.slots(state, wiz['sel'], kind_locked(kind))
+    wizard_info()
+
+
+def wizard_info():
+    # 마법사가 그릴 값 (world/wizard.py가 읽음)
+    kind = config.CRAWLER_KINDS[wiz['sel']]
+    st = wiz['state']
+    new = wiz['new']
+    status, prog = '', 0.0
+    if st == 'build':
+        total = new.build_total()
+        built = new.built if new.built is not None else total
+        status = '%s 설치하는 중... (%d/%d)' % (config.KIND_INFO[kind]['name'], built, total + 1)
+        prog = min(1.0, (built + (1 if wiz['fly'] is not None else 0)) / (total + 1))
+    legs = len(new_crawler(kind, 0, 0).all_legs())
+    segs = 1 if kind == 'orb' else config.BOX_START_SEGS
+    page.info = {'kind': kind, 'sel': wiz['sel'], 'state': st, 'locked': kind_locked(kind) and st == 'select',
+                 'locked_kinds': [k for k in config.CRAWLER_KINDS if kind_locked(k)], 'unlock': save.unlock_text(kind),
+                 'progress': prog, 'status': status, 'log': wiz['log'], 'dev': save.dev_unlock[0],
+                 'load': min(1.0, wiz['t'] / config.WIZ_LOAD), 'open': min(1.0, wiz['t'] / config.WIZ_OPEN),
+                 'parts': '마디 %d · 다리 %d · 눈 1' % (segs, legs)}
+
+
+def wizard_action(action, rect):
+    # 칸(버튼·목록 줄)을 눌렀을 때
+    global wiz, body
+    what = action[1]
+    st = wiz['state']
+    if what == 'pick':
+        wiz['sel'] = action[2]
+        wizard_go('select')
+    elif what == 'next':
+        wizard_go({'welcome': 'select', 'select': 'confirm'}[st])
+    elif what == 'back':
+        wizard_go({'select': 'welcome', 'confirm': 'select'}[st])
+    elif what == 'install':
+        kind = config.CRAWLER_KINDS[wiz['sel']]
+        if kind_locked(kind):
+            return
+        x, y, w, h = page.wizard.preview_rect()
+        new = new_crawler(kind, x + w / 2, y + h / 2 + 30)
+        new.built, new.eye_out = 0, True              # 처음엔 아무것도 없음 → 조각이 하나씩
+        wiz.update({'new': new, 'preview': None, 'kind': kind, 'log': []})
+        wizard_go('build')
+    elif what == 'cancel':
+        body = wiz['old_body']                        # 원래 크롤러로 홈에
+        body.hide_below, body.eye_out = None, False
+        wiz = None
+        start_opening(('home',), rect, config.COLOR_ORANGE)
+    elif what == 'finish':
+        wiz = None
+        start_opening(('home',), rect, config.COLOR_ORANGE)
+
+
+def wizard_fill():
+    # 마법사 버튼이 차오른 정도: 완료 단계의 '마침'은 서 있지 않아도 잠시 뒤 저절로 차오름 (연출용 버튼)
+    if wiz is not None and wiz['state'] == 'done':
+        return 'finish', max(0.0, min(1.0, (wiz['t'] - config.WIZ_AUTO_FINISH) / config.SLOT_HOLD))
+    return exit_fill()
+
+
+def update_wizard_done(dt):
+    # 완료 단계: 새 크롤러를 움직이는 동안 '마침'이 저절로 차고, 다 차면 홈으로
+    wiz['t'] += dt
+    if wiz['t'] >= config.WIZ_AUTO_FINISH + config.SLOT_HOLD and opening is None:
+        wizard_action(('wiz', 'finish'), page.slots[0]['rect'])
+
+
+def build_part_name(new, k):
+    # 설치 기록에 보일 파일 이름 (k번째 조각)
+    if isinstance(new, OrbBody):
+        return 'body.orb' if k == 0 else 'leg_%02d.ik' % k
+    return 'head.seg' if k == 0 else 'segment_%02d.seg + leg x2' % k
+
+
+def update_wizard(dt):
+    # 입장(준비 창 → 창 열림) · 흩어지는 옛 몸 · 눈 · 미리보기 · 설치 진행 (조각이 WIZ_STEP마다, 다 되면 눈이 머리로)
+    global body, crawler_kind
+    wiz['t'] += dt
+    st = wiz['state']
+    if st == 'loading' and wiz['t'] >= config.WIZ_LOAD:
+        wiz['state'], wiz['t'] = 'opening', 0.0
+    elif st == 'opening' and wiz['t'] >= config.WIZ_OPEN:
+        wizard_go('welcome')
+    for d in wiz['debris']:
+        d[6] += dt
+        d[0] += d[2] * dt
+        d[1] += d[3] * dt
+        d[3] -= 500 * dt
+        d[4] += 6 * dt
+    wiz['debris'] = [d for d in wiz['debris'] if d[6] < config.WIZ_SCATTER]
+    eye = wiz['eye']
+    if wiz['fly'] is None:
+        eye.update(dt, target_x, target_y)
+    prev = wiz['preview']
+    if prev is not None:
+        # 미리보기: 사각형은 원을 그리며 걷고, 삼각형은 좌우로 돌진(가끔 FOLD), 원형은 원을 그리며 구름
+        wiz['pt'] += dt
+        t = wiz['pt']
+        x, y, w, h = page.wizard.preview_rect()
+        cx, cy = x + w / 2, y + h / 2
+        if isinstance(prev, TriBody):
+            if not prev.dashing and prev.stun <= 0 and prev.fold_t is None:
+                side = 1 if int(t / 1.2) % 2 == 0 else -1
+                prev.order_dash(cx + side * 60, cy + 10 * side)
+            if int(t * 10) % 50 == 25 and prev.fold_t is None and prev.fold_cool <= 0:
+                prev.start_wave(cx - 50, cy)
+            prev.update(cx, cy, dt)
+        else:
+            prev.update(cx + math.cos(t * 1.3) * 55, cy + math.sin(t * 1.3) * 55, dt)
+    if wiz['state'] == 'build':
+        new = wiz['new']
+        total = new.build_total()
+        want = min(total, 1 + int(wiz['t'] / config.WIZ_STEP))
+        while new.built < want:                      # 조각 하나 톡: 생긴 자리가 납작했다 펴지고 먼지, 기록에 한 줄
+            seg = new.segs[min(new.built, len(new.segs) - 1)]
+            wiz['log'].append('복사 %s ... 완료' % build_part_name(new, new.built))
+            new.built += 1
+            seg.squash = config.GROW_POP
+            new.effects.add_puff(seg.x, seg.y)
+        if new.built >= total and wiz['fly'] is None and wiz['t'] >= total * config.WIZ_STEP + 0.2:
+            wiz['fly'] = 0.0
+            wiz['fly_from'] = (eye.x, eye.y)
+            wiz['log'].append('설치 eye.core ...')
+        if wiz['fly'] is not None:                   # 화룡점정: 눈이 머리로 포물선을 그리며 뛰어올라 박힘
+            wiz['fly'] += dt
+            u = min(1.0, wiz['fly'] / config.WIZ_EYE_FLY)
+            head = new.segs[0]
+            fx, fy = wiz['fly_from']
+            eye.x, eye.y = fx + (head.x - fx) * u, fy + (head.y - fy) * u
+            eye.z = 90 * math.sin(math.pi * u)
+            eye.vz = 0.0
+            if u >= 1:
+                new.built, new.eye_out = None, False
+                new.digest()                          # 눈이 박히는 순간 몸 전체에 빛이 흐름
+                new.height_v -= config.WAVE_LAND_KICK * 2
+                new.on_land = on_land
+                body = new
+                crawler_kind = wiz['kind']
+                save.set_kind(crawler_kind)           # 다음에 켜면 이 크롤러로
+                wiz['fly'] = None
+                wiz['log'].append('설치 완료')
+                wizard_go('done')
+                return
+    wizard_info()
+
+
+def draw_wizard():
+    # 마법사 페이지 위에: 흩어지는 옛 몸 조각, 미리보기 크롤러, 만들어지는 새 몸, 눈
+    for x, y, vx, vy, angle, size, age in wiz['debris']:
+        k = 1 - age / config.WIZ_SCATTER
+        fill_rect_rotated(x, y - camera.y, size * k, size * k, angle, config.COLOR_BODY_LIGHT, 0.8 * k)
+    if wiz['preview'] is not None and wiz['state'] in ('select', 'confirm') and not page.info.get('locked'):
+        wiz['preview'].draw(camera)
+    if wiz['state'] == 'build':
+        wiz['new'].draw(camera)
+    if wiz['state'] != 'done':
+        wiz['eye'].draw(camera)
 
 
 def open_lost():
@@ -412,6 +632,11 @@ def handle_events():
             toggle_pause()                             # 일시정지 (종료는 홈의 '종료' 칸 또는 창 닫기)
         elif event.type == SDL_KEYDOWN and event.key == SDLK_F1:
             debug_view.toggle()
+        elif event.type == SDL_KEYDOWN and event.key == SDLK_F12:
+            if isinstance(page, CrawlPage) and page.title in ('home', 'install'):
+                save.dev_unlock[0] = not save.dev_unlock[0]   # 개발자 임시 전체 해금 (저장 안 함)
+                if wiz is not None:
+                    wizard_info()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_F2:
             toggle_hazard(*camera.to_world(mouse_x, mouse_y))   # 시험용 위험 지점 만들기/지우기 (S08) — 누른 순간의 커서 자리
         elif event.type == SDL_MOUSEMOTION:
@@ -653,7 +878,8 @@ def standing_spot():
     # 몇 번 밟았는지가 아니라 몸이 그 위에 있는 시간으로 센다 — 다리 수와 상관없이 같은 시간 (S10-7)
     if next_doc is not None or opening is not None or ((cleared or lost) and not isinstance(page, CrawlPage)):
         return None                                   # 탈출 창이 열리기 직전에는 다른 칸을 세지 않게
-    eye = pause_eye if paused[0] else (grinder.eye if grinder is not None else None)
+    eye = pause_eye if paused[0] else (wiz['eye'] if wiz is not None and wiz['state'] != 'done' else
+                                       (grinder.eye if grinder is not None else None))
     if eye is not None:
         segs = [eye] if eye.grounded() else []        # 일시정지·다 짜낸 뒤: 네모 눈이 땅에 있을 때만 셈
     else:
@@ -676,6 +902,9 @@ def update_charge(dt):
     # 갉는 중에는 CHEW_TICK마다 부스러기·흔들림·0과 1 (예전 '한 번 디딜 때'의 연출)
     global next_doc, shake
     spot = standing_spot()
+    if spot is not None and spot[0] == charge.get('done'):
+        return                                        # 방금 고른 칸 위에 그대로 있음 → 내려왔다 다시 올라와야 또 셈
+    charge['done'] = None
     if spot is None:
         charge['fill'] = max(0.0, charge['fill'] - dt * config.HOLD_DRAIN)
         if charge['fill'] == 0:
@@ -696,7 +925,7 @@ def update_charge(dt):
             leak.emit(x + w / 2, y + h / 2, config.CHEW_BURST)   # 0·1이 확 튀어 나옴
     if charge['fill'] >= (config.CHEW_HOLD if chew else config.SLOT_HOLD):
         next_doc = (action, (x, y, w, h))             # 다 찼음 → 프레임 끝에 창 열기 시작
-        charge['key'], charge['fill'] = None, 0.0
+        charge['key'], charge['fill'], charge['done'] = None, 0.0, key
 
 
 def exit_fill():
@@ -761,6 +990,8 @@ def start_opening(action, rect, color):
         return
     elif action[0] == 'home':
         name, url = 'HOME', '/home'
+    elif action[0] == 'install':
+        name, url = 'INSTALL', '/install'
     elif action[0] in ('next', 'start'):              # 다음 사이트 / 처음부터 (첫 사이트)
         order = stage_order
         sid = order[0] if action[0] == 'start' else order[order.index(site['id']) + 1]
@@ -794,6 +1025,8 @@ def do_action(action):
         restart_site()                                # 이 사이트에 들어올 때의 몸·데이터로 처음부터 (목표는 새로 뽑음)
     elif action[0] == 'next':
         next_site()                                   # 몸·데이터를 가지고 다음 사이트로
+    elif action[0] == 'install':
+        open_install()
     elif action[0] == 'home':
         if body is not None and body.in_funnel:
             body = None                               # 깔때기로 짜낸 몸 대신 새 몸으로 홈에 나타남
@@ -814,6 +1047,7 @@ def go_to(title, back):
 def update():
     global target_x, target_y, next_doc, play_time, fade, opening, messages, clear_timer, hit_stop, shake, data_flash
     shake = max(0.0, shake - game_framework.frame_time)
+    fade = max(0.0, fade - game_framework.frame_time)   # 새 페이지 밝아짐 (설치 마법사처럼 일찍 끝나는 경우에도)
     data_flash = max(0.0, data_flash - game_framework.frame_time)
     arrive_hole[0] = max(0.0, arrive_hole[0] - game_framework.frame_time)
     chew_jolt[0] = max(0.0, chew_jolt[0] - game_framework.frame_time)
@@ -853,6 +1087,17 @@ def update():
             if action[0] != 'resume':
                 start_opening(action, rect, config.COLOR_ORANGE)   # 다시 크롤링 · 홈
         return
+    if wiz is not None and wiz['state'] != 'done':
+        # 설치 마법사: 옛 몸은 흩어지고 눈만 남아 칸을 고른다. 미리보기 크롤러가 움직이고, 설치하면 몸이 차례로 만들어짐
+        target_x, target_y = camera.to_world(mouse_x, mouse_y)
+        update_wizard(game_framework.frame_time)
+        update_charge(game_framework.frame_time)
+        page.update(game_framework.frame_time)
+        if next_doc is not None:
+            action, rect = next_doc
+            next_doc = None
+            wizard_action(action, rect)
+        return
     # 커서의 월드 좌표는 매 프레임 다시 계산한다 — 마우스를 가만히 둬도 카메라가 움직이면 가리키는 곳이 바뀐다
     target_x, target_y = camera.to_world(mouse_x, mouse_y)
     body.update(target_x, target_y, game_framework.frame_time, left_down)
@@ -876,7 +1121,10 @@ def update():
     for part in page.parts:
         part.locked = not body.can_grow()             # 최대면 파츠를 흐리게 (주울 수 없음)
     debug_view.update(game_framework.frame_time)
-    update_charge(game_framework.frame_time)          # 껍데기·칸 위에 서 있는 시간 → 갉기·이동
+    if wiz is not None and wiz['state'] == 'done':
+        update_wizard_done(game_framework.frame_time)  # 설치 완료: '마침'이 저절로
+    else:
+        update_charge(game_framework.frame_time)      # 껍데기·칸 위에 서 있는 시간 → 갉기·이동
     update_purge(game_framework.frame_time)           # 너무 오래 머물면 완전 백신
     update_final()
     if final_time is None:
@@ -884,11 +1132,13 @@ def update():
     for m in messages:
         m[3] += game_framework.frame_time
     messages = [m for m in messages if m[3] < config.SHORT_MSG_TIME]
-    fade = max(0.0, fade - game_framework.frame_time)
     if next_doc is not None:                          # 이번 프레임에 칸을 다 채웠으면 새 창 열기 시작
         action, rect = next_doc
         next_doc = None
-        start_opening(action, rect, config.COLOR_ORANGE)
+        if action[0] == 'wiz':
+            wizard_action(action, rect)               # 설치 완료 뒤 '마침'
+        else:
+            start_opening(action, rect, config.COLOR_ORANGE)
     if isinstance(page, CrawlPage) and page.transfer_done() and opening is None:
         # 전송 끝: 전송 창 가운데에서 다음 사이트 창이 열린다
         rect = (config.SCREEN_W / 2 - 40, page.height / 2 - 40, 80, 40)
@@ -1056,7 +1306,9 @@ def draw():
         camera.y += math.sin(shake * config.SHAKE_FREQ) * config.SHAKE_AMP * shake / config.SHAKE_TIME
     final_page = grinder is not None and isinstance(page, CrawlPage) and page.title == 'final'
     if isinstance(page, CrawlPage):
-        page.draw(camera, exit_fill())                # crawl:// 페이지: 글줄 + 메뉴 칸
+        page.draw(camera, wizard_fill())              # crawl:// 페이지: 글줄 + 메뉴 칸 (마법사 '마침'은 저절로 차오름)
+        if wiz is not None:
+            draw_wizard()                             # 설치 마법사: 미리보기·만들어지는 몸·눈
         if final_page:
             grinder.draw_under(camera)                # 깔때기 안쪽·통 (크롤러 아래)
     else:
@@ -1141,6 +1393,8 @@ def draw():
     draw_bar(url, goal_text, len(visited), site['min_pages'], eaten, site['page_quota'], shown_data(), loading, loading_color,
              config.COLOR_RED if flash else config.COLOR_SKY)
     draw_goal_reveal()
+    if save.dev_unlock[0]:
+        draw_static_text(config.SCREEN_W - 380, config.SCREEN_H - config.HUD_BAR_H + 10, '[DEV] ALL UNLOCKED', 12, config.COLOR_RED, 1.0, 'bold')
 
     debug_view.draw(camera, body, (mouse_x, mouse_y), (target_x, target_y), page,
                     'goal %s/%s (%d hops)  data %d  queue %s  back %s' % (goal['page'], goal['keyword'], goal['hops'], data_count,

@@ -467,6 +467,30 @@ BALL_TRAIL_GAP = 0.035    # BALL 잔상 간격 (초)
 BALL_TRAIL_LIFE = 0.3     # 잔상이 사라지는 시간 (초)
 BALL_TUCK = 8             # BALL 동안 다리를 몸에 붙이는 정도 (다리의 '공중 높이'로 접음)
 CRAWLER_KINDS = ['box', 'tri', 'orb']   # 크롤러 종류 (python main.py tri / orb 로 시험)
+# 해금 (S13): 'any' = 아무 크롤러로 한 판을 끝내면 / ('with', 종류) = 그 크롤러로 한 판을 끝내면
+# PRD 원안은 '스테이지 3 클리어 → △, 스테이지 5 클리어 → ○' — 스테이지 4–5(S15)가 생기면 되돌릴 수 있게 여기 둠
+UNLOCK = {'tri': ('any',), 'orb': ('with', 'tri')}
+KIND_INFO = {    # 설치 마법사에 보이는 설명
+    'box': {'name': '□ 사각형', 'tag': '기본형 — 걷고 달리는 크롤러',
+            'lines': ['마우스 쪽으로 기어감, 좌클릭을 누르면 질주', '우클릭 WAVE: 앞으로 뛰어 돌진하는 동안 무적',
+                      '다리 파츠 하나 = 마디 +1 · 다리 +2']},
+    'tri': {'name': '△ 삼각형', 'tag': '돌진형 — 클릭한 곳까지 곧장',
+            'lines': ['마우스는 목적지 고르기, 좌클릭하면 그 지점까지 직진', '우클릭 FOLD: 튀어 나가며 몸이 아코디언처럼 겹침 (무적)',
+                      '몸은 머리가 지나간 길을 그대로 밟음']},
+    'orb': {'name': '○ 원형', 'tag': '구르기형 — 관성으로 미끄러짐',
+            'lines': ['커서 쪽으로 가속, 다리가 적을수록 미끄럽고 빠름', '우클릭 BALL: 다리를 붙여 공이 되어 미끄러짐 (무적)',
+                      '다리 파츠 하나 = 다리 +1, 데이터가 몸 안에서 출렁']},
+}
+WIZ_W, WIZ_H = 860, 470   # 크롤러 설치 마법사 창 (px) — 배치·그리기는 world/wizard.py
+WIZ_PREVIEW = 240         # 미리보기 칸 한 변 (px) — 설치하면 여기서 몸이 만들어짐
+WIZ_BTN_W, WIZ_BTN_H = 130, 40   # 마법사 버튼 (눈이 위에 서 있으면 눌림)
+WIZ_ROW_H = 38            # 구성 요소 목록 한 줄 높이 (px)
+WIZ_LOAD = 1.2            # 입장: 준비 창 막대가 차는 시간 (초)
+WIZ_AUTO_FINISH = 1.6      # 설치 완료 뒤 이만큼 지나면 '마침'이 저절로 차오름 (초) — 그동안 새 크롤러를 움직여 봄
+WIZ_OPEN = 0.3            # 입장: 마법사 창이 커지며 열리는 시간 (초)
+WIZ_STEP = 0.35           # 설치: 몸 조각(마디·다리)이 하나씩 생기는 간격 (초)
+WIZ_EYE_FLY = 0.45    # 마지막에 눈이 머리로 뛰어오르는 시간 (초)
+WIZ_SCATTER = 0.7     # 설치 화면에 들어올 때 옛 몸이 흩어져 사라지는 시간 (초)
 STAGE_ORDER = ['wiki', 'news', 'shop']   # 한 판의 사이트 순서 (data/stages/<id>.json) — 홈에서 시작해 차례로
 DEMO_ORDER = ['demo_wiki', 'demo_news', 'demo_shop']   # 데모 판 (python main.py demo): 사이트마다 링크 하나 → 적이 다 모인 목표 문서로 바로
 START_SAFE_KINDS = ['deal']   # 사이트 첫 문서에도 남기는 것 (적이 아닌 보너스: 타임딜)
@@ -545,3 +569,4 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))     # crawl/ 폴더 (어�
 IMAGE_DIR = os.path.join(BASE_DIR, 'assets', 'images')
 PAGE_DIR = os.path.join(BASE_DIR, 'data', 'pages')       # 페이지 문서(글) JSON
 STAGE_DIR = os.path.join(BASE_DIR, 'data', 'stages')     # 스테이지 배치 JSON (PRD 11.2)
+SAVE_PATH = os.path.join(BASE_DIR, 'data', 'save.json')  # 저장 (최고 점수·해금·마지막 크롤러) — git 제외

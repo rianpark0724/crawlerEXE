@@ -14,6 +14,8 @@ class CrawlPage:
         self.style = style
         self.info = info or {}
         self.slot_y = config.CRAWL_SLOT_Y          # 칸 높이 (final은 깔때기 위로 올림)
+        self.slot_w = config.CRAWL_SLOT_W          # 칸 폭
+        self.wizard = None                         # 설치 마법사 배치·그리기 (world/wizard.py)
         self.title = name
         self.url = '/' + name                      # 띠 주소칸: crawl:/ + /complete
         self.height = config.SCREEN_H - config.HUD_BAR_H   # 한 화면 (스크롤 없음)
@@ -46,10 +48,11 @@ class CrawlPage:
 
     def slot_rects(self):
         # 칸들을 한 줄로 가운데 정렬 [(x, y, w, h)] (월드 = 화면, 스크롤 없음)
-        w, h, gap = config.CRAWL_SLOT_W, config.CRAWL_SLOT_H, config.CRAWL_SLOT_GAP
+        w, h, gap = self.slot_w, config.CRAWL_SLOT_H, config.CRAWL_SLOT_GAP
         n = len(self.slots)
         x0 = (config.SCREEN_W - (n * w + (n - 1) * gap)) / 2
-        return [(x0 + i * (w + gap), self.slot_y, w, h) for i in range(n)]
+        return [s['rect'] if 'rect' in s else (x0 + i * (w + gap), self.slot_y, w, h)   # 마법사 버튼은 제 자리가 있음
+                for i, s in enumerate(self.slots)]
 
     def progress(self):
         # 전송 창: 0 → 1 (TRANSFER_TIME 동안 — 처음엔 빠르고 끝에서 느려지는 진짜 전송 막대처럼)
@@ -68,6 +71,9 @@ class CrawlPage:
             return
         if self.style == 'transfer':
             self.draw_transfer(camera)
+            return
+        if self.style == 'install':
+            self.wizard.draw(camera, self.info, self.slots, fill)   # 크롤러 설치 마법사 (world/wizard.py)
             return
         # 바탕: 점 격자 (사이트 페이지와 다른, 크롤러 브라우저의 빈 페이지 느낌)
         g = config.CRAWL_GRID

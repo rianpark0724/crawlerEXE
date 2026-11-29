@@ -32,6 +32,7 @@ class Grinder:
         self.sparks = []                     # 다리가 뜯길 때 튀는 불꽃 [x, y, vx, vy, 나이]
         self.wobble = 0.0                    # 깔때기가 덜컹거리는 남은 시간
         self.eye = None                      # 다 짜낸 뒤 주스에서 튀어나온 눈알 (Eye)
+        self.best, self.unlocks = False, []  # 이번 판이 최고 기록인지, 새로 해금된 크롤러 (저장 결과)
 
     # ── 점수 ──
     def score_data(self):
@@ -217,6 +218,10 @@ class Grinder:
         s = '{:,}'.format(total)
         size = 34 if done_time is not None else 24
         draw_static_text(x + 320 - text_width(s, size, 'bold'), ty - 14, s, size, config.COLOR_GOLD, 1.0, 'bold')
+        if done_time is not None and (self.best or self.unlocks):   # 저장: 최고 기록·새로 해금된 크롤러
+            lines = (['최고 기록!'] if self.best else []) + ['새 크롤러 해금: %s' % config.KIND_INFO[k]['name'] for k in self.unlocks]
+            for i, line in enumerate(lines):
+                draw_static_text(x, ty - 50 - i * 24, line, 15, config.COLOR_GOLD, 1.0, 'bold')
         if self.state == 'open':                                 # 안내 (왼쪽)
             for i, line in enumerate(['모든 사이트를 크롤링했습니다.', '크롤러를 깔때기에 넣어', '모은 데이터를 짜내세요.']):
                 draw_static_text(config.GRIND_HINT_X, config.FUNNEL_MOUTH_Y - i * 24, line, 15, config.WIKI_TEXT)

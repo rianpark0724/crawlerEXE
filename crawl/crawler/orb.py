@@ -52,6 +52,15 @@ class OrbBody(Body):
         super().cut_leg(leg, from_x, from_y)
         self.pair_legs()                     # 사각형은 짝을 잃으면 절뚝이지만 원형은 아님
 
+    def build_total(self):
+        return 1 + len(self.segs[0].legs)                                  # 설치: 몸통 원 하나, 그다음 다리 하나씩
+
+    def visible_legs(self):
+        if self.hidden(0):
+            return []
+        legs = self.segs[0].legs
+        return legs if self.built is None else legs[:max(0, self.built - 1)]
+
     def imbalance(self):
         return 0.0
 

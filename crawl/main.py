@@ -15,7 +15,7 @@ draw.load()   # 이미지는 창이 열린 뒤에만 읽을 수 있다
 try:
     # 인자: 사이트 이름(또는 home·demo)과 크롤러 종류(box·tri)를 아무 순서로 — 예) python main.py news tri
     args = sys.argv[1:]
-    kind = next((a for a in args if a in config.CRAWLER_KINDS), 'box')
+    kind = next((a for a in args if a in config.CRAWLER_KINDS), None)   # 안 주면 저장된 마지막 크롤러
     start = next((a for a in args if a not in config.CRAWLER_KINDS), 'home')
     game_framework.run(play_mode, start, kind)
 finally:

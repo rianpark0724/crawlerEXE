@@ -54,7 +54,8 @@ class Body:
         self.burden = 0                              # 몸에 달라붙은 방해꾼 수 (댓글 벌레) — 그만큼 느려짐 (play_mode가 정함)
         self.in_funnel = False                       # 깔때기에 빨려 들어가는 중 (다리 없는 마디도 떨어져 나가지 않음)
         self.hide_below = None                       # 이 y보다 아래 마디는 그리지 않음 (깔때기 주둥이 속으로 들어감)
-        self.eye_out = False                         # 눈이 빠져나가 있음 (ESC 일시정지) — 머리에 눈을 그리지 않음
+        self.eye_out = False                         # 눈이 빠져나가 있음 (ESC 일시정지·설치 중) — 머리에 눈을 그리지 않음
+        self.built = None                            # 설치 중: 지금까지 만들어진 몸 조각 수 (None = 다 만들어짐)
         self.gaps = [config.SEG_SPACING] * len(self.segs)   # 마디 i와 앞 마디 사이 간격 (평소 19, WAVE 중 늘어남). gaps[0]은 안 씀
         self.update_legs(0.0)                        # 발을 처음 위치에 놓는다
 
@@ -515,12 +516,22 @@ class Body:
         return False
 
     def hidden(self, i):
-        # 마디 i가 깔때기 주둥이 속으로 들어가 안 보이는지
+        # 마디 i가 안 보이는지: 깔때기 주둥이 속으로 들어갔거나, 설치 중 아직 안 만들어짐
+        if self.built is not None and i >= self.built:
+            return True
         return self.hide_below is not None and self.segs[i].y < self.hide_below
+
+    def build_total(self):
+        # 설치 연출의 몸 조각 수 — 사각형·삼각형은 마디 하나(다리 포함)가 한 조각
+        return len(self.segs)
+
+    def visible_legs(self):
+        # 그릴 다리: 보이는 마디의 다리만
+        return [leg for i, seg in enumerate(self.segs) if not self.hidden(i) for leg in seg.legs]
 
     def draw(self, camera):
         # 1. 그림자를 먼저 전부 깐다 (몸·다리 위에 그림자가 겹치지 않게)
-        for leg in self.all_legs():
+        for leg in self.visible_legs():
             leg.draw_shadow(camera)
         for i, seg in enumerate(self.segs):
             if self.hidden(i):
@@ -538,7 +549,7 @@ class Body:
             draw_segment(sx, sy, size, angle, ghost=age > config.DROP_LIFE / 2)
         self.effects.draw_ghosts(camera)       # 질주 잔상
         # 2. 다리 (마디 아래에)
-        for leg in self.all_legs():
+        for leg in self.visible_legs():
             leg.draw(camera, self.blink())
         # 늘어난 마디 사이 연결선: 가늘고 흐리게 (WAVE로 몸이 늘어났을 때만)
         for i in range(1, len(self.segs)):
