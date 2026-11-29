@@ -466,6 +466,15 @@ BALL_EYE_SPIN = 22        # BALL 동안 눈이 몸 둘레를 도는 빠르기 (r
 BALL_TRAIL_GAP = 0.035    # BALL 잔상 간격 (초)
 BALL_TRAIL_LIFE = 0.3     # 잔상이 사라지는 시간 (초)
 BALL_TUCK = 8             # BALL 동안 다리를 몸에 붙이는 정도 (다리의 '공중 높이'로 접음)
+ABILITY = {    # 능력 파츠 (PRD 7, S14): 그 파츠로 생긴 다리에 붙는다 — 색 · HUD 글
+    'long': ((90, 200, 255), 'LONG'), 'spike': ((240, 70, 70), 'SPIKE'), 'mag': ((190, 120, 255), 'MAG'),
+}
+LONG_SCALE = 1.5          # LONG: 허벅지·종아리 길이 배율 (더 멀리 디딤)
+LONG_STEP = 1.4           # LONG: 걸음 시간 배율 (대가)
+SPIKE_R = 40              # SPIKE: 그 다리가 디딜 때 이 반경 안의 적을 멈춤 (px)
+SPIKE_STOP = 1.5          # 멈추는 시간 (초)
+MAG_R = 60                # MAG: 그 다리가 디딜 때 이 반경 안의 안 먹은 링크 하나를 끌어와 먹음 (px)
+ABILITY_FX = 0.35         # 능력이 쓰일 때 퍼지는 고리 시간 (초)
 CRAWLER_KINDS = ['box', 'tri', 'orb']   # 크롤러 종류 (python main.py tri / orb 로 시험)
 # 해금 (S13): 'any' = 아무 크롤러로 한 판을 끝내면 / ('with', 종류) = 그 크롤러로 한 판을 끝내면
 # PRD 원안은 '스테이지 3 클리어 → △, 스테이지 5 클리어 → ○' — 스테이지 4–5(S15)가 생기면 되돌릴 수 있게 여기 둠

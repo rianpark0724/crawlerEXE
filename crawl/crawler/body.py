@@ -189,14 +189,25 @@ class Body:
         # 마디가 최대(6)보다 적어야 다리 파츠를 주울 수 있다
         return len(self.segs) < config.BOX_MAX_SEGS
 
-    def grow(self):
-        # 다리 파츠: 꼬리 뒤에 마디 1 + 다리 2를 붙인다 (PRD 6.1.2)
+    def give_ability(self, legs, ability):
+        # 능력 파츠로 생긴 다리에 능력을 붙인다. LONG은 다리를 길게(대신 걸음이 느림)
+        for leg in legs:
+            leg.ability = ability
+            if ability == 'long':
+                leg.l1 *= config.LONG_SCALE
+                leg.l2 *= config.LONG_SCALE
+                leg.step_time *= config.LONG_STEP
+
+    def grow(self, ability=None):
+        # 다리 파츠: 꼬리 뒤에 마디 1 + 다리 2를 붙인다 (PRD 6.1.2). 능력 파츠면 그 두 다리에 능력 (S14)
         tail = self.segs[-1]
         back = tail.angle + math.pi                      # 꼬리가 바라보는 반대쪽 = 몸 뒤쪽
         seg = Segment(tail.x + math.cos(back) * config.SEG_SPACING, tail.y + math.sin(back) * config.SEG_SPACING, tail.angle)
         seg.squash = config.GROW_POP                     # 붙는 순간 납작했다 펴짐 (WAVE 착지와 같은 모양 변형)
         self.segs.append(seg)
         self.gaps.append(config.SEG_SPACING)
+        if ability:
+            self.give_ability(seg.legs, ability)
         self.update_legs(0.0)                            # 새 다리 두 개를 바로 바닥에 놓는다
 
     def wave_length(self):

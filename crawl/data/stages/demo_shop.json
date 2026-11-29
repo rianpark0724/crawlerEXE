@@ -24,6 +24,9 @@
         "recommend": 1,
         "stars": 2,
         "cart": 1
+      },
+      "parts": {
+        "spike": 1
       }
     },
     "검색: 크롤러 퇴치": {

@@ -72,10 +72,16 @@
     "백신": {
       "enemies": {
         "revert": 2
+      },
+      "parts": {
+        "long": 1
       }
     },
     "방화벽": {
-      "protect": 2
+      "protect": 2,
+      "parts": {
+        "spike": 1
+      }
     },
     "로봇 배제 표준": {
       "protect": 1,
@@ -93,7 +99,10 @@
           "period": 5.0,
           "offset": 0.0
         }
-      ]
+      ],
+      "parts": {
+        "mag": 1
+      }
     },
     "캐시": {
       "beams": [
@@ -107,6 +116,9 @@
     "스팸 봇": {
       "enemies": {
         "revert": 2
+      },
+      "parts": {
+        "long": 1
       }
     },
     "404": {

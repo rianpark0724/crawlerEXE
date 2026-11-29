@@ -38,6 +38,9 @@
         "captcha": 1,
         "recommend": 1,
         "cart": 1
+      },
+      "parts": {
+        "mag": 1
       }
     },
     "무선 이어폰, 노이즈 캔슬링, 30시간 재생": {
@@ -54,6 +57,9 @@
         "recommend": 1,
         "stars": 2,
         "cart": 1
+      },
+      "parts": {
+        "spike": 1
       }
     },
     "무소음 전기포트 1.7L, 온도 조절 5단계": {
@@ -61,6 +67,9 @@
         "captcha": 1,
         "recommend": 1,
         "cart": 1
+      },
+      "parts": {
+        "long": 1
       }
     },
     "LED 책상 스탠드, 밝기 5단계, 눈 보호": {
@@ -136,6 +145,9 @@
         "captcha": 1,
         "recommend": 1,
         "cart": 1
+      },
+      "parts": {
+        "long": 1
       }
     }
   }

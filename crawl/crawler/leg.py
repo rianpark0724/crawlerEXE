@@ -14,6 +14,7 @@ class Leg:
         self.partner = None              # 같은 마디의 반대쪽 다리 (Segment가 연결)
         # 다리마다 다른 개성 (PRD 5.2) — 같은 걸음이 없게
         self.l1 = random.uniform(*config.LEG_L1_RANGE)                  # 허벅지 길이
+        self.ability = None              # 능력 파츠로 생긴 다리면 'long'·'spike'·'mag' (S14)
         self.l2 = random.uniform(*config.LEG_L2_RANGE)                  # 종아리 길이
         self.reach = random.uniform(*config.LEG_REACH_RANGE)            # 이상적 발 거리 = (l1 + l2) × reach
         self.threshold = random.uniform(*config.LEG_THRESHOLD_RANGE)    # 발이 이상적 위치에서 이만큼 벗어나면 걸음
@@ -185,6 +186,10 @@ class Leg:
         draw_line(kx, ky, fx, fy, config.LEG_WIDTH_SHIN, config.COLOR_LEG, a)  # 종아리 (조금 가늘게)
         j = config.LEG_JOINT
         fill_rect(kx - j / 2, ky - j / 2, j, j, config.COLOR_LEG, a)           # 무릎 관절
+        if self.ability:                                                        # 능력 다리: 무릎·발끝에 그 색
+            color = config.ABILITY[self.ability][0]
+            fill_rect(kx - j / 2, ky - j / 2, j, j, color, a)
+            fill_rect(fx - 2.5, fy - 2.5, 5, 5, color, a)
 
 
 def project(camera, x, y, z):

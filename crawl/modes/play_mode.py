@@ -58,6 +58,7 @@ leak = BitLeak()              # 구멍에서 새어 나오는 0·1 조각
 leak_timer = [0.0]
 chew_jolt = [0.0]             # 갉을 때마다 구멍이 흔들리는 남은 시간
 death_spot = (0.0, 0.0)       # 확대된 화면에서 머리가 보이는 위치 (빨간 창이 여기서 열림)
+ability_fx = []               # 능력 파츠가 쓰인 자리 [x, y, 나이, 종류, 맞았는지] — 고리가 퍼짐
 messages = []                 # 떠오르는 글 [x, y, 글, 나이] (월드 좌표) — '크롤링이 부족합니다'
 pages = {}                    # 한 번 연 문서의 Page (제목 → Page) — 다시 와도 먹은 링크가 보라로 남게
 history = []                  # 지나온 문서 제목들 — '뒤로' 칸이 마지막 것으로 간다
@@ -212,8 +213,6 @@ def open_doc(title):
         if title == goal['page']:
             doc = mark_goal(doc, goal['keyword'], goal.get('slot'))   # 목표 문서: 키워드 자리 중 하나를 금색 키워드로 (데모는 정해 둔 자리)
         pages[title] = Page(doc, set(site['docs']), LAYOUTS[site['layout']])  # 링크 색은 사이트의 문서 제목으로, 모양은 사이트 layout으로
-        counts = site['pages'].get(title, {}).get('parts', {})   # 이 문서의 파츠 종류별 개수 (사이트 JSON)
-        pages[title].parts = place_parts(pages[title], counts)  # 위치는 무작위 (처음 열 때 한 번)
         setup = site['pages'].get(title, {})
         counts = setup.get('enemies', {})           # 이 문서의 적 종류별 개수
         if title == site['start'] and site.get('safe_start', True):   # 사이트 첫 문서에는 적이 없다 (숨 돌리기) — 보너스(타임딜)만 남김 (데모는 끌 수 있음)
@@ -223,6 +222,10 @@ def open_doc(title):
         pages[title].enemies += place_walls(pages[title], setup.get('protect', 0))   # 보호된 문단
         for beam in setup.get('beams', []):         # 새로 고침 띠 (주기·어긋남은 문서 설정)
             pages[title].enemies.append(RefreshBand(beam.get('period', config.BAND_PERIOD), beam.get('offset', 0.0)))
+        # 다리 파츠: 보호된 문단을 정한 뒤 그 위는 피해서 무작위로 (보호된 문단 위에선 디디면 다리가 잘려 못 먹음)
+        walls = [e.rect() for e in pages[title].enemies if isinstance(e, ProtectedBlock)]
+        parts = site['pages'].get(title, {}).get('parts', {})   # 이 문서의 파츠 종류별 개수 (사이트 JSON)
+        pages[title].parts = place_parts(pages[title], parts, walls)   # 위치는 무작위 (처음 열 때 한 번)
     if title not in visited:
         visited.append(title)                       # 방문 수 (HUD 방문 k/K)
     if title in frontier:
@@ -756,6 +759,52 @@ def shop_eat(group):
             messages.append([e.x + 40, e.y + 24, '타임딜! +%d' % (1 + config.DEAL_BONUS), 0.0])
 
 
+def spike(leg):
+    # SPIKE (S14): 반경 SPIKE_R 안의 적을 SPIKE_STOP초 멈춤 — 되돌리기 봇 · 댓글 벌레 · 별 던지는 리뷰 · 백신 프로그램
+    x, y = leg.foot_x, leg.foot_y
+    near = lambda ex, ey: math.hypot(ex - x, ey - y) <= config.SPIKE_R
+    hit = False
+    for e in page.enemies:
+        if isinstance(e, RevertBot) and near(e.x, e.y):
+            e.react(config.SPIKE_STOP)
+            hit = True
+        elif isinstance(e, CommentNest):
+            for b in e.bugs:
+                if b.state in ('chase', 'stuck') and near(b.x, b.y):
+                    b.fling(math.atan2(b.y - y, b.x - x), config.COMMENT_FLING * 0.4)
+                    b.daze = config.SPIKE_STOP
+                    hit = True
+        elif isinstance(e, StarThrower) and near(e.x, e.y):
+            e.timer = max(e.timer, config.SPIKE_STOP + config.STAR_WARN)
+            hit = True
+        elif isinstance(e, Captcha):
+            for v in e.vaccines:
+                if near(v.x, v.y):
+                    v.state, v.t = 'rest', config.VAC_REST - config.SPIKE_STOP   # 멈칫을 SPIKE_STOP초로
+                    hit = True
+    ability_fx.append([x, y, 0.0, 'spike', hit])
+
+
+def magnet(leg):
+    # MAG (S14): 반경 MAG_R 안에서 가장 가까운 안 먹은 링크 하나를 먹는다 (글자가 발 쪽으로 끌려와 머리로)
+    x, y = leg.foot_x, leg.foot_y
+    best, best_d = None, config.MAG_R
+    for lx, ly, w, h, text, target, lid in page.links:
+        group = page.groups[lid]
+        if group['eaten']:
+            continue
+        cx, cy = max(lx, min(x, lx + w)), max(ly, min(y, ly + h))         # 링크 상자에서 발에 가장 가까운 점
+        d = math.hypot(cx - x, cy - y)
+        if d <= best_d:
+            best, best_d = group, d
+    if best is None:
+        return None
+    best['eaten'], best['age'] = True, 0.0
+    page.bursts.append([x, y, 0.0])
+    ability_fx.append([x, y, 0.0, 'mag', True])
+    return best
+
+
 def bitten(leg):
     # 낚시 링크를 밟음 (PRD 9 뉴스): 턱이 다물려 그 다리가 잘리고, 이 문서에서 먹은 링크 하나를 토해 낸다 (데이터 -1)
     global hit_stop, shake
@@ -853,16 +902,23 @@ def on_land(leg):
         return
     part = page.part_at(leg.foot_x, leg.foot_y)
     if part is not None and body.can_grow():         # 최대(마디 6)면 줍지 않고 남겨 둔다
-        part.taken = True                             # 다리 파츠 획득 → 꼬리에 마디 1 + 다리 2
-        body.grow()
+        part.taken = True                             # 다리 파츠 획득 → 꼬리에 마디 1 + 다리 2 (능력 파츠면 그 다리에 능력)
+        ability = part.kind if part.kind in config.ABILITY else None
+        body.grow(ability)
         page.bursts.append([part.x, part.y, 0.0])
+        if ability:
+            messages.append([part.x, part.y + 24, '+' + config.ABILITY[ability][1], 0.0])
         return
     if not isinstance(page, CrawlPage) and page.bait_at(leg.foot_x, leg.foot_y) is not None:
         bitten(leg)                                   # 낚시 링크에 물림
         return
     if robot_check() is not None:
         return                                        # 로봇 확인 중: 링크를 먹을 수 없음 (판의 칸을 골라 풀어야 함)
+    if leg.ability == 'spike':
+        spike(leg)                                    # 가시 다리: 둘레의 적을 멈춤
     group = page.eat_at(leg.foot_x, leg.foot_y)
+    if group is None and leg.ability == 'mag':
+        group = magnet(leg)                           # 자석 다리: 가까운 링크 하나를 끌어와 먹음
     if group is not None:
         data_count += 1
         shop_eat(group)
@@ -1129,6 +1185,9 @@ def update():
     update_final()
     if final_time is None:
         play_time += game_framework.frame_time          # 시간은 판 전체로 흐름 (크롤러가 다 갈리면 멈춤)
+    for f in ability_fx:
+        f[2] += game_framework.frame_time
+    ability_fx[:] = [f for f in ability_fx if f[2] < config.ABILITY_FX]
     for m in messages:
         m[3] += game_framework.frame_time
     messages = [m for m in messages if m[3] < config.SHORT_MSG_TIME]
@@ -1334,6 +1393,11 @@ def draw():
         draw_tri_aim()                                # △ 목적지 표시
     if paused[0]:
         pause_eye.draw(camera)                        # 머리에서 빠져나온 네모 눈
+    for x, y, age, kind, hit in ability_fx:          # 능력: SPIKE는 빨간 고리가 바깥으로, MAG는 보라 고리가 안으로
+        k = age / config.ABILITY_FX
+        color = config.ABILITY[kind][0]
+        r = config.SPIKE_R * k if kind == 'spike' else config.MAG_R * (1 - k)
+        draw_circle(x, y - camera.y, max(2, r), 2, color, (1 - k) * (1.0 if hit else 0.4))
     if final_page:
         grinder.draw_over(camera)                     # 깔때기 벽·주둥이가 크롤러 위 + 흘러내리는 데이터 + 눈알
         grinder.draw_panel(play_time, final_time)
@@ -1393,6 +1457,7 @@ def draw():
     draw_bar(url, goal_text, len(visited), site['min_pages'], eaten, site['page_quota'], shown_data(), loading, loading_color,
              config.COLOR_RED if flash else config.COLOR_SKY)
     draw_goal_reveal()
+    draw_abilities()
     if save.dev_unlock[0]:
         draw_static_text(config.SCREEN_W - 380, config.SCREEN_H - config.HUD_BAR_H + 10, '[DEV] ALL UNLOCKED', 12, config.COLOR_RED, 1.0, 'bold')
 
@@ -1438,6 +1503,23 @@ def draw_pause():
         draw_static_text(x + (w - text_width(label, size, 'bold')) / 2, sy + h / 2 - 11, label, size, config.COLOR_GOLD, 1.0, 'bold')
     hint = '칸 위에 잠시 서 있으면 선택 · ESC로 계속'
     draw_static_text((config.SCREEN_W - text_width(hint, 13)) / 2, pause_rects()[0][1] - camera.y - 30, hint, 13, config.HUD_LABEL)
+
+
+def draw_abilities():
+    # HUD 오른쪽 아래: 지금 붙어 있는 능력 [LONG] [MAG] (그 다리를 잃으면 사라짐, PRD 12)
+    have = []
+    for leg in body.all_legs():
+        if leg.ability and leg.ability not in have:
+            have.append(leg.ability)
+    x = config.SCREEN_W - config.SCROLL_W - 14
+    for kind in reversed(have):
+        color, label = config.ABILITY[kind]
+        n = sum(1 for leg in body.all_legs() if leg.ability == kind)
+        text = '[%s%s]' % (label, ' ×%d' % n if n > 1 else '')
+        w = text_width(text, 13, 'bold')
+        x -= w + 10
+        fill_rect(x - 4, 10, w + 8, 22, config.HUD_BAR_BG, 0.85)
+        draw_static_text(x, 13, text, 13, color, 1.0, 'bold')
 
 
 def draw_goal_reveal():

@@ -29,7 +29,11 @@
           "period": 4.0,
           "offset": 1.0
         }
-      ]
+      ],
+      "parts": {
+        "long": 1,
+        "spike": 1
+      }
     }
   },
   "transfer_time": 1.5

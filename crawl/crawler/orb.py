@@ -41,9 +41,12 @@ class OrbBody(Body):
     def can_grow(self):
         return len(self.all_legs()) < config.ORB_MAX_LEGS
 
-    def grow(self):
-        # 다리 파츠 = 다리 +1만 (둘레 간격은 매 프레임 다리 수로 다시 나눔)
-        self.segs[0].legs.append(Leg(1 if len(self.all_legs()) % 2 == 0 else -1))
+    def grow(self, ability=None):
+        # 다리 파츠 = 다리 +1만 (둘레 간격은 매 프레임 다리 수로 다시 나눔). 능력 파츠면 그 다리에 능력
+        leg = Leg(1 if len(self.all_legs()) % 2 == 0 else -1)
+        self.segs[0].legs.append(leg)
+        if ability:
+            self.give_ability([leg], ability)
         self.pair_legs()
         self.segs[0].squash = config.GROW_POP
         self.update_legs(0.0)

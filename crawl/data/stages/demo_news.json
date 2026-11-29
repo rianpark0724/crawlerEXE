@@ -22,6 +22,9 @@
       "enemies": {
         "comments": 1,
         "ads": 1
+      },
+      "parts": {
+        "mag": 1
       }
     }
   },
