@@ -301,6 +301,7 @@ def update_purge(dt):
     head = body.segs[0]
     if purge is None and installer is None and site_time >= site['par_time'] - config.PURGE_INSTALL:
         installer = Installer(camera)
+        sound.play('error')                           # NULL.EXE 설치 창: 삑삑
     if installer is not None:
         installer.update(dt)
         if installer.progress() >= 1:
@@ -683,6 +684,7 @@ def handle_events():
             left_down = False
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_RIGHT:
             if body.start_wave(target_x, target_y):   # □ WAVE 점프 돌진 (재사용 대기 중이면 무시)
+                sound.play('jump')                    # 휙
                 footprints.append(None)               # 뛰면 발자국이 끊긴다 (되돌리기 봇이 길을 잃음)
 
 
@@ -751,6 +753,7 @@ def check_hits():
                 body.cut_leg(legs[0], legs[0].knee_x if cx is None else cx, cy)   # 다리 피격: 닿은 다리 하나
             body.iframe = config.HIT_IFRAME
             hit_stop, shake = config.HIT_STOP, config.SHAKE_TIME
+            sound.play('hit')
             if isinstance(enemy, RevertBot):
                 enemy.react(config.REVERT_HIT_PAUSE)        # 봇: 잘라 낸 뒤 한동안 멈춤
             if isinstance(enemy, ProtectedBlock):
@@ -811,6 +814,9 @@ def music_now():
     if isinstance(page, CrawlPage):
         if page.style == 'transfer':
             if page.info.get('hijack') and page.time >= page.hijack_stop():
+                t, dt = page.time - page.hijack_stop() - config.HIJACK_STALL, game_framework.frame_time
+                if t >= 0 and (t < dt or int(t / config.HIJACK_BEEP) != int((t - dt) / config.HIJACK_BEEP)):
+                    sound.play('error')               # 오류 창: HIJACK_BEEP초마다 삑삑
                 return [], 0.12, 1.0                   # 가로채기: 전송이 멈추는 순간 음악이 툭 끊김
             return config.BGM_SITES.get(site['id'], ['pad']) if site else ['pad'], None, config.BGM_TRANSFER_DUCK
         return config.BGM_SITES['final' if page.title == 'final' else 'home'], None, 1.0
@@ -986,6 +992,7 @@ def bitten(leg):
         body.cut_leg(leg, leg.foot_x, leg.foot_y + 10)
         body.iframe = config.HIT_IFRAME
         hit_stop, shake = config.HIT_STOP, config.SHAKE_TIME
+        sound.play('hit')
     eaten = [g for g in page.groups.values() if g['eaten']]
     if eaten:
         lose_link(min(eaten, key=lambda g: g['age']))   # 가장 최근에 먹은 링크
@@ -1005,6 +1012,7 @@ def hooked(leg):
         hook[0] = {'p': p, 'v': 0.0, 'tp': p, 'pick': 0.0, 'gauge': config.HOOK_TIME,
                    'drain': config.HOOK_DRAIN * 0.5, 'resist': 0.0, 't': 0.0}
         shake = config.SHAKE_TIME * 0.6
+        sound.play('error')
         messages.append([leg.foot_x, leg.foot_y + 20, '피싱! 낚였다', 0.0])
 
 
@@ -1155,6 +1163,7 @@ def draw_status_url():
 def lose_link(group):
     # 먹은 링크를 잃음 (되돌리기 봇·낚시 링크): 다시 파란 링크로, 데이터 -1, 몸에서 그 단어가 빠져나가 링크로 돌아감
     global data_count, data_flash
+    sound.play('lose')
     page.revert(group)
     data_count = max(0, data_count - 1)
     head = body.segs[0]
@@ -1230,6 +1239,7 @@ def on_land(leg):
     if page.goal_at(leg.foot_x, leg.foot_y) and not cleared:
         if len(visited) >= site['min_pages']:
             cleared = True                            # 탈출! (PRD 11.3-4) — 잠시 뒤 키워드 자리에서 창이 열린다
+            sound.play('clear')                       # 빰빠밤
             clear_timer, clear_spot = config.CLEAR_DELAY, page.goals[0]
         elif not messages:                            # 모자라면 알림만 (키워드는 남아 다시 먹을 수 있음)
             messages.append([leg.foot_x, leg.foot_y + 20, '크롤링이 부족합니다 (방문 %d/%d)' % (len(visited), site['min_pages']), 0.0])
@@ -1239,6 +1249,7 @@ def on_land(leg):
         part.taken = True                             # 다리 파츠 획득 → 꼬리에 마디 1 + 다리 2 (능력 파츠면 그 다리에 능력)
         ability = part.kind if part.kind in config.ABILITY else None
         body.grow(ability)
+        sound.play('grow')                            # 다리 파츠: 띠리리링
         page.bursts.append([part.x, part.y, 0.0])
         if ability:
             messages.append([part.x, part.y + 24, '+' + config.ABILITY[ability][1], 0.0])
@@ -1259,6 +1270,7 @@ def on_land(leg):
             return
         pieces = boss.eat_at(leg.foot_x, leg.foot_y)
         if pieces:
+            sound.play('eat')
             data_count += 1
             ingest.eat(pieces, leg.foot_x, leg.foot_y)
         return
@@ -1272,6 +1284,7 @@ def on_land(leg):
     if group is not None:
         data_count += 1
         shop_eat(group)
+        sound.play('eat')                             # 링크 먹음: 띠링
         ingest.eat(link_pieces(group), leg.foot_x, leg.foot_y)   # 글자가 떨어져 나와 머리로 빨려 들어감
         for enemy in page.enemies:                    # 링크를 먹으면 되돌리기 봇이 깨어나 지금 발자국부터 따라옴
             if isinstance(enemy, RevertBot):
@@ -1329,8 +1342,10 @@ def update_charge(dt):
             chew_jolt[0] = config.CHEW_JOLT               # 뜯길 때마다 구멍이 흔들리고
             shake = max(shake, config.CHEW_JOLT)          # 화면도 살짝 (흔들림 폭은 남은 시간에 비례 → 피격보다 약함)
             leak.emit(x + w / 2, y + h / 2, config.CHEW_BURST)   # 0·1이 확 튀어 나옴
+            sound.play('chew')                        # 와작
     if charge['fill'] >= (config.CHEW_HOLD if chew else config.SLOT_HOLD):
         next_doc = (action, (x, y, w, h))             # 다 찼음 → 프레임 끝에 창 열기 시작
+        sound.play('fall' if chew else 'click')       # 구멍으로 떨어짐 / 칸 고름
         charge['key'], charge['fill'], charge['done'] = None, 0.0, key
 
 
@@ -1623,6 +1638,7 @@ def squeeze_top(dt):
         for leg in seg.legs:
             if leg.foot_y > top:
                 body.cut_leg(leg, leg.foot_x, top + 40)   # 위쪽에서 눌려 아래로 튕겨 나감
+                sound.play('hit')
                 feed['cut'] = config.SHORT_CUT_GAP
                 shake = config.SHAKE_TIME * 0.5
                 break
@@ -1659,6 +1675,7 @@ def check_lost():
         lost, lost_timer, lost_doc = True, config.LOST_DELAY, page.title
         body.stun = config.LOST_DELAY + config.LOST_OPEN_TIME   # 움직이지 못하고 눈을 감음
         body.start_dying(data_count)                        # 데이터 유출 → 글리치 → 응답 없음
+        sound.play('die')
         hit_stop, shake = config.DEATH_STOP, config.SHAKE_TIME   # 쿵: 길게 멈칫 + 크게 흔들림
         return
     if lost:

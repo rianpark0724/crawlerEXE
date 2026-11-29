@@ -4,6 +4,7 @@ import math
 import random
 
 import config
+import sound
 from ui.draw import fill_rect, draw_rect, draw_line, draw_circle, fill_circle, draw_static_text, text_width
 
 ENV = (236, 236, 236)        # 봉투
@@ -121,6 +122,7 @@ class SpamSwarm:
         if self.timer <= 0 and len(alive) < self.count:
             self.timer = config.SPAM_PERIOD * random.uniform(0.8, 1.2)
             self.trains.append(self.spawn(head.x, head.y))
+            sound.play('warn')                                       # 스팸 행렬 경고
         for t in self.trains:
             t.update(dt, head.x, head.y)
         self.trains = [t for t in self.trains if not t.gone(self.cam_y)]
@@ -197,6 +199,7 @@ class AttachBomb:
         elif self.t <= 0:
             if self.state == 'rest':
                 self.state, self.t = 'arm', config.BOMB_ARM
+                sound.play('error')                                  # .exe 실행 게이지 시작
             else:
                 self.state, self.r = 'blast', 0.0
 

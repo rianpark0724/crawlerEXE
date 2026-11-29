@@ -80,10 +80,16 @@ def update(dt):
         Mix_Volume(layer['ch'], int(128 * level))
 
 
+last_play = {}       # 효과음 이름 → 마지막으로 낸 시각
+
+
 def play(name, volume=1.0):
-    # 효과음 한 번 (없으면 그냥 넘어감)
+    # 효과음 한 번 (없으면 그냥 넘어감). 같은 소리는 SFX_GAP초 안에 다시 안 냄 (한 프레임에 여러 번 겹쳐 커지지 않게)
     if not ready[0] or muted[0] or name not in effects:
         return
+    if clock[0] - last_play.get(name, -1.0) < config.SFX_GAP:
+        return
+    last_play[name] = clock[0]
     ch = Mix_PlayChannel(-1, effects[name].wav, 0)
     if ch >= 0:
         Mix_Volume(ch, int(128 * max(0.0, min(1.0, volume * config.SFX_VOLUME))))

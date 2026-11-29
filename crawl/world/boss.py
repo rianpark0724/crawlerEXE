@@ -13,6 +13,7 @@ import math
 import random
 
 import config
+import sound
 from ui.draw import (fill_rect, draw_rect, draw_line, draw_circle, fill_circle, fill_rect_rotated, draw_rect_rotated,
                      draw_static_text, text_width, blend_add, new_canvas, render_into, draw_disc)
 from world.page_layout import PageLayout
@@ -410,6 +411,7 @@ class VaccineCore:
         for z in self.zones:
             if z[2] < config.ZONE_WARN <= z[2] + dt:
                 self.shake(config.QUAKE_ZONE)                                # 격리 구역이 펑
+                sound.play('pop')
             z[2] += dt
         self.zones = [z for z in self.zones if z[2] < config.ZONE_WARN + config.ZONE_POP + 0.3]
         for v in self.vaccines:
@@ -420,6 +422,7 @@ class VaccineCore:
             while self.burst and self.burst[0] <= 0:
                 self.burst.pop(0)
                 self.fire(math.atan2(self.head[1] - self.y, self.head[0] - self.x), kind='pill')
+                sound.play('shoot', 0.7)
         if self.phase >= 3:                                          # 회전 나선: 두 갈래가 돌며 계속 뿜음
             self.spiral += config.BOSS_SPIRAL_TURN * dt
             self.spiral_t -= dt
@@ -494,6 +497,7 @@ class VaccineCore:
 
     def start_dying(self):
         self.dying = 0.0
+        sound.play('explode')
         self.flash = config.DEFEAT_TIME
         for k in range(28):                                             # 조각: 흰 방패 · 빨간 코어 · 회색 고리 마디
             a = random.uniform(0, 2 * math.pi)
@@ -557,6 +561,7 @@ class VaccineCore:
         cx = random.uniform(*config.PORTAL_AREA[0])
         cy = random.uniform(*config.PORTAL_AREA[1])
         self.portals.append(Portal(cx, cy, page, lx + lw / 2, ly + lh / 2))
+        sound.play('portal', 0.5)
 
     def update_portals(self, dt):
         self.portal_t -= dt
@@ -612,6 +617,7 @@ class VaccineCore:
             return
         p = live[-1]
         p.keep = True                                               # 밟을 때까지 이 구멍은 안 닫힘
+        sound.play('gold')
         a = random.uniform(0, 2 * math.pi)
         self.gold = {'portal': p, 'dx': math.cos(a) * 40, 'dy': math.sin(a) * 30, 't': 0.0}
 
@@ -640,11 +646,13 @@ class VaccineCore:
         self.shots, self.burst, self.warn, self.beam, self.zones = [], [], None, None, []
         self.bits = 0
         self.timer = config.OVERLOAD_RUN + config.OVERLOAD_TIME + 1.0  # 연출 동안은 공격 쉼
+        sound.play('overload')                                           # overload.exe 실행
         return True
 
     def hit_fx(self, power):
         # 코어 피격: 하얗게 번쩍 + 가장자리에서 불꽃이 튐 + 흔들림 (power 0~1)
         self.flash = max(self.flash, config.BOSS_FLASH * (0.6 + 0.8 * power))
+        sound.play('core_hit', 0.6 + 0.4 * power)                          # 쨍
         self.shake(config.QUAKE_HIT * (0.5 + power))
         for k in range(int(8 + 14 * power)):
             a = random.uniform(0, 2 * math.pi)
@@ -694,6 +702,7 @@ class VaccineCore:
             self.burst = [config.BOSS_WARN + k * config.BOSS_BURST_GAP for k in range(config.BOSS_BURST + self.phase - 2)]
         elif kind == 'beam' and self.beam is None:
             self.beam = {'state': 'aim', 't': config.BEAM_AIM, 'x': hx, 'y': hy}
+            sound.play('charge')                                          # 기 모으기
         elif kind == 'zone':
             self.zones.append([hx, hy, 0.0])
         elif kind == 'vaccine' and len(self.vaccines) < config.BOSS_VACCINES * 2:
@@ -707,6 +716,7 @@ class VaccineCore:
         if self.warn is not None:                                    # 경고가 끝나면 그 방향들로 발사
             self.warn[0] -= dt
             if self.warn[0] <= 0:
+                sound.play('shoot')
                 for a in self.warn[1]:
                     self.fire(a, kind='lock')                          # 자물쇠: 나갔다가 멈칫하고 돌아옴
                 self.warn = None
@@ -738,6 +748,7 @@ class VaccineCore:
         elif b['state'] == 'lock' and b['t'] <= 0:
             b['state'], b['t'] = 'fire', config.BEAM_FIRE
             self.shake(config.QUAKE_BEAM)                                    # 빔: 카메라가 확 뒤로 빠지며 크게 흔들리고 화면이 번쩍
+            sound.play('beam')
             self.cam[2] = config.BOSSCAM_FIRE_ZOOM
             self.glare = 1.0
             self.sparks = []
@@ -1175,6 +1186,7 @@ class BossEye:
             return
         e['t'] += dt
         if e['t'] - dt < config.EYE_OPEN <= e['t']:                    # 다 뜬 순간 부채꼴 발사
+            sound.play('shoot')
             base = math.atan2(self.head[1] - e['y'], self.head[0] - e['x'])
             for k in range(config.EYE_SHOTS):
                 a = base + (k - (config.EYE_SHOTS - 1) / 2) * config.EYE_FAN

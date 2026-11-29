@@ -10,6 +10,7 @@ import math
 import random
 
 import config
+import sound
 from ui.draw import fill_rect, draw_rect, draw_line, draw_static_text, text_width, get_image, fill_rect_rotated
 from world.enemies import ProtectedBlock
 
@@ -583,6 +584,7 @@ class CartRush:
     def launch(self, y):
         # 높이 y 줄로 카트 하나 (어느 쪽에서 올지는 무작위)
         self.carts.append(Cart(y, random.choice((1, -1))))
+        sound.play('warn')                                           # 카트 경고
 
     def rolling(self):
         return [c for c in self.carts if c.state == 'roll' and not c.carrying]

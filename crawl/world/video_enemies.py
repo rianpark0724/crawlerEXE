@@ -4,6 +4,7 @@ import math
 import random
 
 import config
+import sound
 from ui.draw import fill_rect, draw_rect, draw_line, draw_circle, fill_circle, draw_static_text, text_width, get_image
 
 YELLOW = (255, 204, 0)       # 광고 구간 표시 (유튜브 광고 노란 막대)
@@ -85,6 +86,7 @@ class AdBar:
         if self.timer <= 0:
             self.timer = config.ADBAR_PERIOD * random.uniform(0.8, 1.2)
             self.bars.append(AdWall(body.segs[0].y - random.uniform(*config.ADBAR_BELOW)))
+            sound.play('warn')                                       # 광고 바 경고
 
     def slamming(self):
         return [b for b in self.bars if b.state == 'slam']
