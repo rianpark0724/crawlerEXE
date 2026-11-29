@@ -86,12 +86,12 @@ class FullVaccine:
             self.y += dy / d * self.speed * self.grow * dt
 
     def touches(self, body):
-        # 땅에 있는 마디가 하나라도 닿았는지 (WAVE 공중 마디는 넘어감)
+        # 땅에 있는 마디가 하나라도 닿았는지 (WAVE 공중·FOLD 무적 마디는 넘어감)
         if not self.present():
             return False
         r = config.PURGE_R * self.grow
         for i, seg in enumerate(body.segs):
-            if body.air(i) == 0 and math.hypot(seg.x - self.x, seg.y - self.y) < r + body.seg_size(i) / 2:
+            if body.air(i) == 0 and not body.invincible(i) and math.hypot(seg.x - self.x, seg.y - self.y) < r + body.seg_size(i) / 2:
                 return True
         return False
 

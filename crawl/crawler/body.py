@@ -506,6 +506,14 @@ class Body:
             seg.y = front.y - dy / d * self.gaps[i]
             seg.angle = math.atan2(dy, dx)                   # 앞 마디를 바라봄
 
+    def draw_seg(self, *args, **kw):
+        # 마디 하나 그리기 — 사각형은 네모 마디 (삼각형 TriBody는 세모로 바꿔 그림)
+        draw_segment(*args, **kw)
+
+    def busy(self):
+        # 칸·껍데기 위에 '서 있는' 시간을 세지 않을 때 (삼각형 돌진 중 — 지나가기만 하는 중)
+        return False
+
     def hidden(self, i):
         # 마디 i가 깔때기 주둥이 속으로 들어가 안 보이는지
         return self.hide_below is not None and self.segs[i].y < self.hide_below
@@ -554,7 +562,7 @@ class Body:
                 fill_rect_rotated(sx - g + jx, sy + self.seg_h(i) * config.VIEW_TILT, size, size, seg.angle, config.COLOR_RED, 0.5)
                 fill_rect_rotated(sx + g + jx, sy + self.seg_h(i) * config.VIEW_TILT + jy, size, size, seg.angle, config.COLOR_SKY, 0.5)
                 sx, sy = sx + jx, sy + jy
-            draw_segment(sx, sy + self.seg_h(i) * config.VIEW_TILT, size, seg.angle, self.invincible(i) or self.blink(), *self.shape(i),
+            self.draw_seg(sx, sy + self.seg_h(i) * config.VIEW_TILT, size, seg.angle, self.invincible(i) or self.blink(), *self.shape(i),
                          flash=seg.flash / config.HIT_FLASH, glow=self.glow(i), dots=self.stored_in(i))
         # 머리 앞쪽 가장자리 근처에 주황 점 — 어느 쪽이 앞인지 표시
         if self.hidden(0) or self.eye_out:

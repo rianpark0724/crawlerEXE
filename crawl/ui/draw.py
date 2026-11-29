@@ -105,6 +105,21 @@ def fill_rect_rotated(cx, cy, w, h, angle, color=config.COLOR_WHITE, alpha=1.0):
     pixel.composite_draw(angle, '', cx, cy, w, h)
 
 
+def fill_triangle(p1, p2, p3, color=config.COLOR_WHITE, alpha=1.0):
+    # 꽉 찬 삼각형 (화면 좌표): 가로줄(1px)로 채운다 — 위에서 아래로 한 줄씩, 그 줄이 세 변과 만나는 두 x 사이
+    pts = [p1, p2, p3]
+    ys = [p[1] for p in pts]
+    y0, y1 = int(min(ys)), int(max(ys)) + 1
+    for y in range(y0, y1):
+        cy = y + 0.5
+        xs = []
+        for (ax, ay), (bx, by) in ((p1, p2), (p2, p3), (p3, p1)):
+            if (ay <= cy < by) or (by <= cy < ay):                # 이 줄이 변 a-b를 지나면 만나는 x
+                xs.append(ax + (cy - ay) * (bx - ax) / (by - ay))
+        if len(xs) >= 2:
+            fill_rect(min(xs), y, max(xs) - min(xs), 1, color, alpha)
+
+
 def draw_rect_rotated(cx, cy, w, h, angle, width=1, color=config.COLOR_WHITE, alpha=1.0):
     # 회전한 사각 윤곽. 네 꼭짓점을 중심 기준으로 angle만큼 돌려 잇는다
     c, s = math.cos(angle), math.sin(angle)

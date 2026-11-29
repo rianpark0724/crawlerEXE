@@ -1,5 +1,5 @@
 # CRAWL.EXE 시작점 — 창을 열고 play_mode로 게임 루프 실행
-# 보통은 crawl://home에서 시작. 개발용으로 사이트부터 시작하려면:  python main.py news   (data/stages/<id>.json)
+# 보통은 crawl://home에서 시작. 개발용: python main.py news (사이트부터), python main.py tri (△ 삼각형으로)
 import sys
 
 from pico2d import open_canvas, close_canvas, hide_lattice
@@ -13,7 +13,10 @@ open_canvas(config.SCREEN_W, config.SCREEN_H, sync=config.VSYNC)
 hide_lattice()   # pico2d 기본 격자 끄기
 draw.load()   # 이미지는 창이 열린 뒤에만 읽을 수 있다
 try:
-    start = sys.argv[1] if len(sys.argv) > 1 else 'home'
-    game_framework.run(play_mode, start)
+    # 인자: 사이트 이름(또는 home·demo)과 크롤러 종류(box·tri)를 아무 순서로 — 예) python main.py news tri
+    args = sys.argv[1:]
+    kind = next((a for a in args if a in config.CRAWLER_KINDS), 'box')
+    start = next((a for a in args if a not in config.CRAWLER_KINDS), 'home')
+    game_framework.run(play_mode, start, kind)
 finally:
     close_canvas()   # 에러가 나도 창·오디오 정리

@@ -426,6 +426,23 @@ SHADOW_ALPHA = 0.45       # 그림자 진하기
 
 # ── 페이지 (PRD 10.1) ─────────────────
 RANDOM_SEED = None        # 숫자를 넣으면 매번 같은 판(목표·키워드 자리), None이면 매번 다르게 (PRD 11.3-7)
+TRI_DASH_SPEED = 330      # △ 삼각형: 클릭 지점까지 직진 돌진 속도 (px/s) — PRD 6.2
+TRI_MIN_DASH = 12         # 이보다 가까운 클릭은 무시 (px)
+TRI_ARRIVE_STUN = 0.2     # 도착 후 경직 (초)
+TRI_STEP = 0.55           # 다리 걸음 시간 배율 (종종걸음)
+TRI_PATH_STEP = 2         # 머리가 이만큼 움직일 때마다 경로에 점 하나 (px)
+TRI_PATH_SPARE = 60       # 경로를 몸 길이보다 이만큼 더 기억 (px)
+FOLD_DASH_T = 0.14        # FOLD: 우클릭하는 순간 튀어 나가는 시간 (초) — 이 동안 FOLD_DASH만큼
+FOLD_DASH = 140           # 튀어 나가는 거리 (px), 방향은 우클릭 순간의 커서 쪽
+FOLD_IN = 0.1             # 반동: 몸통이 머리 쪽으로 밀려 들어와 겹치는 시간 (초)
+FOLD_HOLD = 0.26          # 겹친 채 있는 시간 (초) — 대쉬부터 여기까지 무적 (합 0.5초)
+FOLD_RECOIL = 0.15        # 다시 펴지는 시간 (초)
+FOLD_STUN = 0.3           # 반동 뒤 경직 (초)
+FOLD_COOL = 2.5           # FOLD 재사용 대기 (초)
+FOLD_MIN = 0.22           # 겹쳤을 때 마디 간격 배율 (아코디언처럼)
+FOLD_STRETCH = 1.6        # 대쉬 동안 몸통이 뒤에 처져 늘어나는 간격 배율
+TRI_AIM_R = 9             # 목적지 마름모 크기 (px)
+CRAWLER_KINDS = ['box', 'tri']   # 크롤러 종류 (python main.py tri 로 삼각형 시험)
 STAGE_ORDER = ['wiki', 'news', 'shop']   # 한 판의 사이트 순서 (data/stages/<id>.json) — 홈에서 시작해 차례로
 DEMO_ORDER = ['demo_wiki', 'demo_news', 'demo_shop']   # 데모 판 (python main.py demo): 사이트마다 링크 하나 → 적이 다 모인 목표 문서로 바로
 START_SAFE_KINDS = ['deal']   # 사이트 첫 문서에도 남기는 것 (적이 아닌 보너스: 타임딜)

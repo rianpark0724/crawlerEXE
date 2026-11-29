@@ -12,6 +12,7 @@ from sdl2 import (SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDL_MOUS
 import config
 import game_framework
 from crawler.body import Body
+from crawler.tri import TriBody
 from crawler.ingest import Ingest
 from world.camera import Camera
 from world.stage import Page, load_site, pick_goal, mark_goal, LAYOUTS, fit_text
@@ -62,6 +63,7 @@ next_doc = None               # 이번 프레임에 다 채운 칸 (할 일, 칸
 opening = None                # 새 창이 열리는 중: {'action', 'name'(창 제목), 'url', 'rect'(시작 칸, 월드), 'color', 't'}
 checkpoint = None             # 지금 사이트에 들어올 때의 {몸, 데이터, 저장 조각} — 죽으면 여기서 다시
 stage_order = config.STAGE_ORDER   # 이번 판의 사이트 순서 (데모 판이면 DEMO_ORDER)
+crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 / 'tri' 삼각형) — python main.py tri
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -79,10 +81,17 @@ data_flash = 0.0              # 데이터를 잃어 띠의 DATA가 빨갛게 깜
 charge = {'key': None, 'fill': 0.0, 'tick': 0.0}   # 칸·껍데기 채우기: 어느 자리 위에, 몇 초 서 있었는지, 다음 갉기 연출까지
 
 
-def init(start='home'):
+def make_body(x, y):
+    # 이번 판의 크롤러 종류로 몸을 만든다 (□ 사각형 Body / △ 삼각형 TriBody)
+    return TriBody(x, y) if crawler_kind == 'tri' else Body(x, y)
+
+
+def init(start='home', kind=None):
     # 새 판: crawl://home에서 시작 (개발용으로 사이트 이름을 주면 그 사이트부터).
-    # 몸·데이터·시간은 판 전체에 이어진다 — 사이트를 넘어가도 그대로 (S10-7)
-    global mouse_x, mouse_y, left_down, body, data_count, ingest, play_time
+    # 몸·데이터·시간은 판 전체에 이어진다 — 사이트를 넘어가도 그대로 (S10-7). kind: 크롤러 종류 (없으면 그대로)
+    global mouse_x, mouse_y, left_down, body, data_count, ingest, play_time, crawler_kind
+    if kind is not None:
+        crawler_kind = kind
     left_down = False
     body = None                                     # 새 판: 시작 마디 수로
     data_count, play_time = 0, 0.0
@@ -173,7 +182,7 @@ def show_page(new_page):
     camera = Camera(page.height)                    # 페이지 맨 위에서 시작
     target_x, target_y = camera.to_world(mouse_x, mouse_y)
     if body is None:
-        body = Body(*page.spawn())                  # 새 판: 시작 몸
+        body = make_body(*page.spawn())             # 새 판: 시작 몸 (이번 판의 크롤러 종류로)
     else:
         body.place(*page.spawn())                   # 문서 이동: 같은 몸을 맨 위에 다시 세움 (자란 마디·잃은 다리 유지)
     body.on_land = on_land                          # 착지 이벤트 연결
@@ -408,6 +417,9 @@ def handle_events():
             # 마우스 이벤트 y는 위가 0 → 아래가 0인 pico2d 좌표로 뒤집는다
             mouse_x = event.x
             mouse_y = config.SCREEN_H - 1 - event.y
+        elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT and isinstance(body, TriBody):
+            if not paused[0]:
+                body.order_dash(*camera.to_world(mouse_x, mouse_y))   # △ 좌클릭: 클릭 지점까지 직진 돌진
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT:
             left_down = True
         elif event.type == SDL_MOUSEBUTTONUP and event.button == SDL_BUTTON_LEFT:
@@ -644,6 +656,8 @@ def standing_spot():
     if eye is not None:
         segs = [eye] if eye.grounded() else []        # 일시정지·다 짜낸 뒤: 네모 눈이 땅에 있을 때만 셈
     else:
+        if body.busy():
+            return None                               # △ 돌진하며 지나가는 중엔 안 셈 (멈춰 서 있어야 함)
         segs = [seg for i, seg in enumerate(body.segs) if body.air(i) == 0]   # 공중(WAVE·낙하) 마디는 안 셈
     m = config.CHEW_MARGIN
     for key, (x, y, w, h), action, text in chew_spots():
@@ -1063,6 +1077,8 @@ def draw():
     if paused[0]:
         draw_pause()                                  # 멈춘 세상 위 어두운 막 + 칸 (크롤러는 그 위에)
     body.draw(camera)                                 # (깔때기 주둥이 속으로 들어간 마디는 그리지 않음)
+    if isinstance(body, TriBody) and not paused[0] and opening is None and body.dying is None:
+        draw_tri_aim()                                # △ 목적지 표시
     if paused[0]:
         pause_eye.draw(camera)                        # 머리에서 빠져나온 네모 눈
     if final_page:
@@ -1129,6 +1145,25 @@ def draw():
                     'goal %s/%s (%d hops)  data %d  queue %s  back %s' % (goal['page'], goal['keyword'], goal['hops'], data_count,
                                                                            ', '.join(frontier) or '-', ', '.join(history) or '-'))   # F1
     draw_cursor()
+
+
+def draw_tri_aim():
+    # △ 목적지: 돌진 중이면 목적지에 주황 마름모, 아니면 머리 → 커서 점선 + 흐린 마름모 (클릭하면 여기로)
+    head = body.segs[0]
+    if body.dashing:
+        tx, ty = body.dest
+        a = 1.0
+    else:
+        tx, ty = camera.to_world(mouse_x, mouse_y)
+        a = 0.45 if body.stun <= 0 and body.fold_t is None else 0.15     # 경직·접힘 중엔 흐리게 (지금은 못 감)
+        d = math.hypot(tx - head.x, ty - head.y)
+        for k in range(1, int(d / 14)):                                  # 점선
+            px, py = head.x + (tx - head.x) * k * 14 / d, head.y + (ty - head.y) * k * 14 / d
+            fill_rect(px - 1, py - camera.y - 1, 3, 3, config.COLOR_ORANGE, a * 0.6)
+    sx, sy = tx, ty - camera.y
+    r = config.TRI_AIM_R
+    for (x1, y1), (x2, y2) in (((0, r), (r, 0)), ((r, 0), (0, -r)), ((0, -r), (-r, 0)), ((-r, 0), (0, r))):
+        draw_line(sx + x1, sy + y1, sx + x2, sy + y2, 2, config.COLOR_ORANGE, a)
 
 
 def draw_pause():
