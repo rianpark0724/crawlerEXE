@@ -285,3 +285,9 @@
 지금은 회색 자리로 나온다. 내용이 정해지면 위 양식대로 항목을 채운다.
 - 시청 페이지 (1280 × 720): `video/game_boss.png` · `video/cook_rice.png` · `video/study_vlog.png` · `video/tech_keyboard.png` · `video/music_lofi.png` · `video/trip_sea.png` · `video/gym_home.png` — 상태: 요청 예정
 - 쇼츠 (720 × 1280): `video/s_cat.png` · `video/s_egg.png` · `video/s_boss.png` · `video/s_cvs.png` — 상태: 요청 예정
+
+---
+
+## 메일 사이트 (스테이지 5) — W·E·B 메일
+요청서는 내용 보충 때 작성. 지금은 회색 자리로 나온다.
+- 첨부 그림 (360 × 192, 15:8): `mail/club_map.png`(모임 장소 약도) · `mail/trip_plan.png`(여행 일정표) · `mail/trip_room.png`(숙소 사진) · `mail/part_table.png`(근무표) — 상태: 요청 예정

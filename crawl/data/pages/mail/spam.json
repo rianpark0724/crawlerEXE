@@ -1,0 +1,32 @@
+{
+  "title": "스팸함",
+  "kind": "list",
+  "folder": "스팸함",
+  "count": "1–50 / 47",
+  "rows": [
+    {
+      "sender": "당첨안내센터",
+      "subject": "[[축하합니다!! 당첨되셨습니다 (본인 확인 필요)]]",
+      "snippet": "고객님께서 최신 노트북에 당첨되셨습니다. 아래 링크에서",
+      "date": "오전 3:14",
+      "unread": true,
+      "star": false
+    },
+    {
+      "sender": "No-Reply",
+      "subject": "귀하의 계정이 곧 정지됩니다",
+      "snippet": "24시간 안에 확인하지 않으면 계정이 삭제됩니다",
+      "date": "어제",
+      "unread": false,
+      "star": false
+    },
+    {
+      "sender": "부자되기",
+      "subject": "월 1000만원 버는 비밀 공개",
+      "snippet": "지금 신청하면 무료",
+      "date": "11월 23일",
+      "unread": false,
+      "star": false
+    }
+  ]
+}

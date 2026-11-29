@@ -1,0 +1,49 @@
+{
+  "title": "프로모션",
+  "kind": "list",
+  "folder": "받은편지함",
+  "tab": "프로모션",
+  "count": "1–50 / 3,902",
+  "rows": [
+    {
+      "sender": "W·E·B 마켓",
+      "subject": "[[W·E·B 마켓 · 블랙프라이데이 최대 70% 할인 마지막 날]]",
+      "snippet": "오늘 자정까지! 장바구니 상품 추가 할인 쿠폰 도착",
+      "date": "오후 2:00",
+      "unread": true,
+      "star": false
+    },
+    {
+      "sender": "주간 읽을거리",
+      "subject": "[[주간 뉴스레터 · 이번 주 읽을거리 5가지]]",
+      "snippet": "이번 주 가장 많이 읽힌 글 5개를 골랐습니다",
+      "date": "오전 7:00",
+      "unread": true,
+      "star": false
+    },
+    {
+      "sender": "W·E·B 튜브",
+      "subject": "구독한 채널에 새 동영상이 올라왔습니다",
+      "snippet": "공략왕 게임채널: 보스 3페이즈 노히트 공략",
+      "date": "어제",
+      "unread": false,
+      "star": false
+    },
+    {
+      "sender": "여행가자",
+      "subject": "광고 · 겨울 제주 항공권 특가 9,900원부터",
+      "snippet": "선착순 마감! 지금 바로 예약하세요",
+      "date": "11월 26일",
+      "unread": false,
+      "star": false
+    },
+    {
+      "sender": "웹카드",
+      "subject": "광고 · 연말 캐시백 이벤트 응모하세요",
+      "snippet": "응모만 해도 커피 쿠폰 증정",
+      "date": "11월 25일",
+      "unread": false,
+      "star": false
+    }
+  ]
+}

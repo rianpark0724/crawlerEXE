@@ -14,8 +14,9 @@ from world.wiki_layout import WikiLayout
 from world.news_layout import NewsLayout
 from world.shop_layout import ShopLayout
 from world.video_layout import VideoLayout
+from world.mail_layout import MailLayout
 
-LAYOUTS = {'wiki': WikiLayout, 'news': NewsLayout, 'shop': ShopLayout, 'video': VideoLayout}   # 사이트 JSON의 layout → 레이아웃 클래스
+LAYOUTS = {'wiki': WikiLayout, 'news': NewsLayout, 'shop': ShopLayout, 'video': VideoLayout, 'mail': MailLayout}   # 사이트 JSON의 layout → 레이아웃 클래스
 
 
 # 사이트(스테이지) JSON에 없는 항목의 기본값 (PRD 11.2 스키마)
@@ -29,7 +30,7 @@ SITE_DEFAULTS = {
     'autoscroll': 0,
     'dark': False,
     'pages': {},
-    'layout': 'wiki',     # 문서 모양: wiki / news / shop / video (LAYOUTS)
+    'layout': 'wiki',     # 문서 모양: wiki / news / shop / video / mail (LAYOUTS)
     'name': '',           # 홈·결과 페이지에 보일 사이트 이름 (비면 id)
 }
 

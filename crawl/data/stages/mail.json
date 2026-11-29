@@ -1,0 +1,28 @@
+{
+  "id": "mail",
+  "name": "메일",
+  "url": "/mail/",
+  "layout": "mail",
+  "pages_dir": "mail",
+  "start": "받은편지함",
+  "targets": [
+    {
+      "page": "주간 뉴스레터 · 이번 주 읽을거리 5가지",
+      "keyword": "집중력"
+    },
+    {
+      "page": "W·E·B 마켓 · 블랙프라이데이 최대 70% 할인 마지막 날",
+      "keyword": "러그"
+    },
+    {
+      "page": "11월 카드 이용대금 명세서",
+      "keyword": "서점"
+    }
+  ],
+  "min_pages": 3,
+  "min_hops": 2,
+  "page_quota": 3,
+  "par_time": 180,
+  "dark": true,
+  "pages": {}
+}
