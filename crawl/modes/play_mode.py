@@ -13,6 +13,7 @@ import config
 import game_framework
 from crawler.body import Body
 from crawler.tri import TriBody
+from crawler.orb import OrbBody
 from crawler.ingest import Ingest
 from world.camera import Camera
 from world.stage import Page, load_site, pick_goal, mark_goal, LAYOUTS, fit_text
@@ -63,7 +64,7 @@ next_doc = None               # 이번 프레임에 다 채운 칸 (할 일, 칸
 opening = None                # 새 창이 열리는 중: {'action', 'name'(창 제목), 'url', 'rect'(시작 칸, 월드), 'color', 't'}
 checkpoint = None             # 지금 사이트에 들어올 때의 {몸, 데이터, 저장 조각} — 죽으면 여기서 다시
 stage_order = config.STAGE_ORDER   # 이번 판의 사이트 순서 (데모 판이면 DEMO_ORDER)
-crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 / 'tri' 삼각형) — python main.py tri
+crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 / 'tri' 삼각형 / 'orb' 원형) — python main.py tri
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -82,8 +83,8 @@ charge = {'key': None, 'fill': 0.0, 'tick': 0.0}   # 칸·껍데기 채우기: �
 
 
 def make_body(x, y):
-    # 이번 판의 크롤러 종류로 몸을 만든다 (□ 사각형 Body / △ 삼각형 TriBody)
-    return TriBody(x, y) if crawler_kind == 'tri' else Body(x, y)
+    # 이번 판의 크롤러 종류로 몸을 만든다 (□ 사각형 Body / △ 삼각형 TriBody / ○ 원형 OrbBody)
+    return {'tri': TriBody, 'orb': OrbBody}.get(crawler_kind, Body)(x, y)
 
 
 def init(start='home', kind=None):

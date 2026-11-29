@@ -1,5 +1,5 @@
 # CRAWL.EXE 시작점 — 창을 열고 play_mode로 게임 루프 실행
-# 보통은 crawl://home에서 시작. 개발용: python main.py news (사이트부터), python main.py tri (△ 삼각형으로)
+# 보통은 crawl://home에서 시작. 개발용: python main.py news (사이트부터), python main.py tri / orb (△ 삼각형·○ 원형으로)
 import sys
 
 from pico2d import open_canvas, close_canvas, hide_lattice

@@ -442,7 +442,31 @@ FOLD_COOL = 2.5           # FOLD 재사용 대기 (초)
 FOLD_MIN = 0.22           # 겹쳤을 때 마디 간격 배율 (아코디언처럼)
 FOLD_STRETCH = 1.6        # 대쉬 동안 몸통이 뒤에 처져 늘어나는 간격 배율
 TRI_AIM_R = 9             # 목적지 마름모 크기 (px)
-CRAWLER_KINDS = ['box', 'tri']   # 크롤러 종류 (python main.py tri 로 삼각형 시험)
+ORB_R = 18                # ○ 원형: 몸 반지름 (px) — PRD 6.3
+ORB_START_LEGS = 4        # 시작 다리 수
+ORB_MAX_LEGS = 12         # 최대 다리 수 (다리 파츠 하나 = 다리 +1)
+ORB_MU_BASE, ORB_MU_PER_LEG = 0.10, 0.07   # 마찰 μ = 0.10 + 0.07 × 다리 수 (/s) — PRD 0.15 + 0.10보다 조금 미끄럽게 (S12-5 조정)
+ORB_STORE_MAX = 24        # 원형 몸 안에 보이는 저장 조각 최대 수 (사각형은 마디당 9)
+ORB_SLOSH = 0.9           # 몸이 가속할 때 조각이 반대로 쏠리는 정도
+ORB_JIGGLE = 140          # 조각이 제멋대로 꼼지락거리는 정도 (px/s²)
+ORB_ROLL_DRAG = 6.0       # 구를 때 벽 쪽 조각이 몸과 같이 도는 정도 (/s)
+ORB_BIT_DAMP = 2.5        # 조각 움직임이 잦아드는 정도 (/s)
+ORB_BIT_BOUNCE = 0.5      # 벽에 부딪힐 때 튕기는 정도 (0~1)
+ORB_NEAR = 90             # 커서가 이 안이면 가까울수록 브레이크 (px) — 멈춰 설 수 있게
+ORB_NEAR_BRAKE = 1.6      # 커서 바로 위일 때 더해지는 마찰 (/s)
+ORB_ACC, ORB_ACC_LEG = 520, 0.08           # 가속 = 520 / (1 + 0.08 × 다리 수) (px/s²)
+ORB_VMAX, ORB_VMAX_LEG = 380, 0.10         # 최고 속도 = 380 / (1 + 0.10 × 다리 수) (px/s)
+ORB_DEADZONE = 8          # 커서가 이보다 가까우면 가속 안 함 (px)
+ORB_SPRINT = 1.5          # 좌클릭을 누르는 동안 가속 배율
+ORB_FACE_SPEED = 20       # 이보다 빠를 때만 눈이 움직이는 방향으로 (px/s)
+BALL_TIME = 0.5           # 우클릭 BALL: 공 모양 무적 시간 (초)
+BALL_FRICTION = 0.05      # BALL 동안 마찰 배율 (거의 0 → 그대로 미끄러짐)
+BALL_COOL = 2.0           # BALL 재사용 대기 (초)
+BALL_EYE_SPIN = 22        # BALL 동안 눈이 몸 둘레를 도는 빠르기 (rad/s)
+BALL_TRAIL_GAP = 0.035    # BALL 잔상 간격 (초)
+BALL_TRAIL_LIFE = 0.3     # 잔상이 사라지는 시간 (초)
+BALL_TUCK = 8             # BALL 동안 다리를 몸에 붙이는 정도 (다리의 '공중 높이'로 접음)
+CRAWLER_KINDS = ['box', 'tri', 'orb']   # 크롤러 종류 (python main.py tri / orb 로 시험)
 STAGE_ORDER = ['wiki', 'news', 'shop']   # 한 판의 사이트 순서 (data/stages/<id>.json) — 홈에서 시작해 차례로
 DEMO_ORDER = ['demo_wiki', 'demo_news', 'demo_shop']   # 데모 판 (python main.py demo): 사이트마다 링크 하나 → 적이 다 모인 목표 문서로 바로
 START_SAFE_KINDS = ['deal']   # 사이트 첫 문서에도 남기는 것 (적이 아닌 보너스: 타임딜)
