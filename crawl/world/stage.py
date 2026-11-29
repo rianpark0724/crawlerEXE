@@ -292,6 +292,26 @@ class Page:
             k = age / config.COLLECT_FX_TIME
             draw_circle(x, y - camera.y, 4 + config.COLLECT_FX_R * k, 2, self.style.LINK, 1 - k)
 
+    def prewarm(self, canvas):
+        # 처음 그릴 때 멈칫하지 않게 (S19-3): 문서 속 그림을 미리 읽고, 페이지 전체를 한 화면씩 빈 텍스처에 한 번 그려
+        # 글자 그림을 미리 만들어 둔다 — 문서를 여는 순간(창이 열리는 연출 뒤)에 한 번
+        from ui.draw import render_into
+
+        class Cam:
+            y = 0.0
+
+            def to_screen(self, x, y):
+                return x, y - self.y
+        for item in self.items:
+            if item[0] == 'image':
+                get_image(item[7])
+        cam = Cam()
+        y = 0.0
+        while y < self.height:
+            cam.y = y
+            render_into(canvas, lambda: self.draw(cam))
+            y += config.SCREEN_H
+
     def draw_deleted(self, camera):
         # 삭제된 문서: 머리글 바로 아래 빨간 띠 '404 Not Found' + 화면 곳곳에 가로로 어긋나는 지직 줄 (DELETED_GLITCH마다 바뀜)
         y = self.height - config.DELETED_BAR_TOP - camera.y

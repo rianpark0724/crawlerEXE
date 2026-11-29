@@ -15,7 +15,7 @@ import random
 import config
 import sound
 from ui.draw import (fill_rect, draw_rect, draw_line, draw_circle, fill_circle, fill_rect_rotated, draw_rect_rotated,
-                     draw_static_text, text_width, blend_add, new_canvas, render_into, draw_disc)
+                     draw_static_text, text_width, blend_add, new_canvas, render_into, draw_disc, draw_glow, fill_disc)
 from world.page_layout import PageLayout
 
 WHITE = (236, 240, 244)
@@ -179,9 +179,8 @@ def glow_line(x1, y1, x2, y2, w, color, a):
 
 
 def glow_dot(x, y, r, color, a):
-    # 둥근 빛덩이: 큰 원부터 작은 원까지 겹쳐 가운데가 가장 밝게
-    for rk, ak in config.GLOW_DOT_LAYERS:
-        fill_circle(x, y, max(1, r * rk), color, min(1.0, a * ak))
+    # 둥근 빛덩이: 가운데가 가장 밝고 가장자리로 사라지는 빛 텍스처 한 장 (S19-3 — 예전엔 원 다섯 겹을 가로줄로)
+    draw_glow(x, y, r, color, a * config.GLOW_DOT_GAIN)
 
 
 class PageCam:
@@ -278,7 +277,7 @@ class Portal:
         if self.dirty or self.tex is None:
             self.render()
         sx, sy = self.cx, self.cy - camera.y
-        fill_circle(sx, sy, self.r + 6, (0, 0, 0), 0.6)                  # 가장자리 그림자
+        fill_disc(sx, sy, self.r + 6, (0, 0, 0), 0.6)                    # 가장자리 그림자
         draw_disc(self.tex, self.px, config.SCREEN_H / 2, sx, sy, self.r)
         blend_add(True)                                                   # 가장자리: 하늘색 빛 고리 + 지직거리는 조각
         for w, a in ((10, 0.08), (5, 0.18), (2, 0.6)):
@@ -440,6 +439,7 @@ class VaccineCore:
     def update_intro(self, dt):
         before = self.intro
         self.intro += dt
+        self.prepare_step()                                             # 어둠 동안 구멍에 쓸 페이지를 하나씩 미리 그려 둠
         if before < config.INTRO_LIGHT <= self.intro:
             self.shake(config.QUAKE_ZONE)                                # 불이 들어오는 순간 쿵
         if before < config.INTRO_NAME <= self.intro:
@@ -544,6 +544,29 @@ class VaccineCore:
                 self.pool.append((doc, set(site['docs']), LAYOUTS[doc.get('layout', site['layout'])]))
         random.shuffle(self.pool)
         self.pages = {}
+
+    def prepare_step(self):
+        # 구멍 페이지를 처음 그릴 때 글자 그림을 수백 개 한꺼번에 만들어 1초 넘게 멈추던 것을 막으려고,
+        # 등장 연출(어둠) 동안 한 프레임에 한 문서씩 페이지를 만들어 빈 텍스처에 한 번 그려 둔다 (글자 그림이 미리 생김)
+        if self.pool is None:
+            self.make_pool()
+            self.prep = 0
+            self.scratch = None
+        if self.prep >= len(self.pool):
+            return
+        doc, titles, layout = self.pool[self.prep]
+        self.prep += 1
+        if doc['title'] not in self.pages:
+            from world.stage import Page
+            self.pages[doc['title']] = Page(doc, titles, layout)
+        page = self.pages[doc['title']]
+        if self.scratch is None:
+            self.scratch = new_canvas()
+        cam = PageCam(page.height - config.SCREEN_H)
+
+        def paint():
+            page.draw(cam)
+        render_into(self.scratch, paint)
 
     def open_portal(self):
         # 새 구멍: 아레나 안 무작위 자리, 안에는 무작위 문서의 링크 하나 둘레

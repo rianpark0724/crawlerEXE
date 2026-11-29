@@ -10,7 +10,8 @@ from pico2d import load_image, load_font, Image, SDL_SetTextureColorMod
 import random
 from sdl2 import (SDL_Color, SDL_CreateTextureFromSurface, SDL_FreeSurface, SDL_CreateTexture, SDL_SetRenderTarget,
                   SDL_RenderCopy, SDL_Rect, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
-                  SDL_SetTextureBlendMode, SDL_BLENDMODE_ADD, SDL_BLENDMODE_BLEND, SDL_GetRenderTarget)
+                  SDL_SetTextureBlendMode, SDL_BLENDMODE_ADD, SDL_BLENDMODE_BLEND, SDL_GetRenderTarget,
+                  SDL_CreateRGBSurfaceWithFormatFrom, SDL_PIXELFORMAT_RGBA32, SDL_SetTextureAlphaMod)
 from sdl2.sdlttf import TTF_SizeUTF8, TTF_RenderUTF8_Blended, TTF_FontHeight
 
 import config
@@ -31,9 +32,50 @@ zoom_target = None # 화면 확대용 텍스처 (처음 쓸 때 만든다)
 
 
 def load():
-    global pixel, font
+    global pixel, font, glow_tex, disc_tex
     pixel = load_image(os.path.join(config.IMAGE_DIR, 'pixel.png'))
     font = get_font(config.FONT_SIZE, 'mono')
+    glow_tex = make_round(lambda d: max(0.0, 1 - d) ** 2, SDL_BLENDMODE_ADD)            # 빛: 가운데 밝고 가장자리로 사라짐
+    disc_tex = make_round(lambda d: 1.0 if d < 0.94 else max(0.0, (1 - d) / 0.06), SDL_BLENDMODE_BLEND)   # 꽉 찬 원 (가장자리만 부드럽게)
+
+
+glow_tex = disc_tex = None
+
+
+def make_round(alpha_at, blend, size=128):
+    # 흰 둥근 텍스처 하나: 가운데에서의 거리 d(0~1)마다 투명도 alpha_at(d). 그릴 때 색·투명도를 입혀 늘림
+    buf = bytearray(size * size * 4)
+    c = (size - 1) / 2
+    for y in range(size):
+        for x in range(size):
+            d = math.hypot(x - c, y - c) / c
+            i = (y * size + x) * 4
+            buf[i:i + 4] = bytes((255, 255, 255, int(255 * max(0.0, min(1.0, alpha_at(d))))))
+    raw = (ctypes.c_ubyte * len(buf)).from_buffer(buf)
+    surf = SDL_CreateRGBSurfaceWithFormatFrom(raw, size, size, 32, size * 4, SDL_PIXELFORMAT_RGBA32)
+    tex = SDL_CreateTextureFromSurface(p2d.renderer, surf)
+    SDL_FreeSurface(surf)
+    SDL_SetTextureBlendMode(tex, blend)
+    return tex
+
+
+def draw_round(tex, x, y, r, color, alpha):
+    # 둥근 텍스처를 (x, y) 가운데 반지름 r로 한 번에 그림 (화면 좌표, y 위로)
+    if r < 1 or alpha <= 0:
+        return
+    SDL_SetTextureColorMod(tex, *color)
+    SDL_SetTextureAlphaMod(tex, int(255 * min(1.0, alpha)))
+    SDL_RenderCopy(p2d.renderer, tex, None, SDL_Rect(int(x - r), int(config.SCREEN_H - 1 - (y + r)), int(r * 2), int(r * 2)))
+
+
+def draw_glow(x, y, r, color, alpha=1.0):
+    # 빛덩이 (더하기로 섞임 — 겹칠수록 밝아짐). 예전엔 원을 여러 겹 가로줄로 그렸지만 텍스처 한 장이 훨씬 빠름
+    draw_round(glow_tex, x, y, r, color, alpha)
+
+
+def fill_disc(x, y, r, color, alpha=1.0):
+    # 꽉 찬 원 (그림자 등 큰 원) — fill_circle과 같은 모양을 텍스처 한 장으로
+    draw_round(disc_tex, x, y, r, color, alpha)
 
 
 def get_font(size, kind='ui'):
@@ -202,7 +244,7 @@ def render_into(tex, fn):
     SDL_SetRenderTarget(p2d.renderer, prev)
 
 
-def draw_disc(tex, sx, sy, dx, dy, r, strip=2):
+def draw_disc(tex, sx, sy, dx, dy, r, strip=3):
     # 원 모양 창: 텍스처의 (sx, sy) 둘레를 반지름 r 원으로 잘라 화면 (dx, dy)에 그린다 (좌표는 pico2d 기준, y 위로).
     # 원은 가로 띠(strip px)를 쌓아 만든다 — 띠마다 폭 = 2·√(r² − dy²)
     H = config.SCREEN_H

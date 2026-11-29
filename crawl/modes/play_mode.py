@@ -33,7 +33,7 @@ from world.mail_enemies import SpamSwarm, AttachBomb
 from world.darkness import Darkness
 from world.boss import VaccineCore, Shot, BossEye
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
-from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture, blend_add
+from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture, blend_add, new_canvas
 from ui import debug_view
 import save
 import sound
@@ -81,6 +81,7 @@ site_unlocks = []             # 방금 넘긴 사이트로 새로 해금된 크�
 darkness = Darkness()         # 암흑 모드 (사이트 설정 darkness) — 발 주변 빛·착지 섬광
 music = [None]                # 지금 켜 둔 배경음 층 (바뀔 때만 sound.set_layers)
 run_log = []                  # 이번 판 사이트별 기록 [{name, time, par, data, legs}] — 깔때기 영수증·등급
+warm_canvas = [None]          # 문서를 미리 그려 보는 빈 텍스처 (S19-3)
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -239,6 +240,9 @@ def open_doc(title):
         if title == site['start'] and site.get('safe_start', True):   # 사이트 첫 문서에는 적이 없다 (숨 돌리기) — 보너스(타임딜)만 남김 (데모는 끌 수 있음)
             counts = {k: n for k, n in counts.items() if k in config.START_SAFE_KINDS}
             setup = {}
+        if warm_canvas[0] is None:
+            warm_canvas[0] = new_canvas()
+        pages[title].prewarm(warm_canvas[0])         # 그림·글자를 미리 (처음 화면에 나올 때 멈칫하지 않게)
         pages[title].enemies = place_enemies(pages[title], counts)
         pages[title].enemies += place_walls(pages[title], setup.get('protect', 0))   # 보호된 문단
         for beam in setup.get('beams', []):         # 새로 고침 띠 (주기·어긋남은 문서 설정)
