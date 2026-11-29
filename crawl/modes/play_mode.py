@@ -74,6 +74,7 @@ wiz = None                    # 크롤러 설치 마법사 상태 (crawl://insta
 crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 / 'tri' 삼각형 / 'orb' 원형) — python main.py tri
 feed = {'k': 0, 't': 0.0, 'move': None, 'from': 0.0, 'cut': 0.0}   # 쇼츠 화면: 지금 카드 · 재생 시간 · 넘어가는 중(지난 시간) · 다리 잘림 간격
 hook = [None]                 # 피싱 낚싯줄 {줄 끝 화면 좌표·속도·목적지, 't', 'drain'} (메일) — 걸려 있지 않으면 None
+site_unlocks = []             # 방금 넘긴 사이트로 새로 해금된 크롤러 (전송 창·최종 화면에 표시)
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -258,7 +259,8 @@ def open_transfer():
     order = stage_order
     nxt = load_site(order[order.index(site['id']) + 1])
     info = {'from': 'crawl:/' + site['url'], 'to': 'crawl:/' + nxt['url'], 'items': data_count, 'names': list(visited),
-            'time': site.get('transfer_time', config.TRANSFER_TIME)}   # 데모 사이트는 짧게
+            'time': site.get('transfer_time', config.TRANSFER_TIME),   # 데모 사이트는 짧게
+            'unlocks': [config.KIND_INFO[k]['name'] for k in site_unlocks]}   # 이 사이트를 넘겨 새로 해금된 크롤러
     show_page(CrawlPage('transfer', [], [], 'transfer', info))
 
 
@@ -311,7 +313,8 @@ def update_final():
         respawn_t = config.EYE_POP_DELAY
         total = grinder.score_data() + grinder.score_legs() + grinder.time_bonus(final_time)
         if not save.dev_unlock[0]:
-            grinder.best, grinder.unlocks = save.record_run(crawler_kind, total, final_time)   # 최고 기록·해금 저장
+            grinder.best, new = save.record_run(crawler_kind, total, final_time)   # 최고 기록·해금 저장
+            grinder.unlocks = list(site_unlocks) + new                # 마지막 사이트(메일)를 넘겨 해금된 것도 함께
     if final_time is not None and respawn_t > 0:
         respawn_t -= game_framework.frame_time
         if respawn_t <= 0:
@@ -1288,6 +1291,7 @@ def do_action(action):
         body.drop()                                   # 구멍으로 떨어져 들어옴
         arrive_hole[0] = config.ARRIVE_HOLE_TIME
     elif action[0] == 'complete':
+        site_unlocks[:] = save.clear_site(site['id'])  # 쇼핑몰 → △, 메일 → ○ (판 중간에도 바로 해금)
         if is_last_site():
             open_final()                              # 마지막 사이트: 크롤러를 깔때기에 넣어 데이터를 짜내고 최종 점수
         else:

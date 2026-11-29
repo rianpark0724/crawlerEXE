@@ -44,14 +44,27 @@ def unlock_text(kind):
     rule = config.UNLOCK.get(kind)
     if rule is None:
         return ''
+    if rule[0] == 'site':
+        return '%s을 넘기면 해금' % rule[2]
     if rule[0] == 'any':
-        return '한 판(위키 → 뉴스 → 쇼핑몰)을 끝내면 해금'
+        return '한 판을 끝내면 해금'
     return '%s로 한 판을 끝내면 해금' % config.KIND_INFO[rule[1]]['name']
 
 
 def set_kind(kind):
     data['kind'] = kind
     write()
+
+
+def clear_site(site_id):
+    # 사이트 하나를 넘김 (탈출): 그 사이트가 조건인 크롤러를 해금 → 새로 해금된 크롤러들. F12 임시 해금 중엔 저장 안 함
+    if dev_unlock[0]:
+        return []
+    new = [k for k, rule in config.UNLOCK.items() if rule[0] == 'site' and rule[1] == site_id and k not in data['unlocked']]
+    if new:
+        data['unlocked'] += new
+        write()
+    return new
 
 
 def record_run(kind, score, time):
@@ -64,6 +77,8 @@ def record_run(kind, score, time):
     for k, rule in config.UNLOCK.items():
         if k in data['unlocked']:
             continue
+        if rule[0] == 'site':
+            continue                  # 사이트 조건은 그 사이트를 넘길 때 (clear_site)
         if rule[0] == 'any' or (rule[0] == 'with' and data['runs'].get(rule[1], 0) > 0):
             data['unlocked'].append(k)
             new.append(k)

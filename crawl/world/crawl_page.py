@@ -158,6 +158,9 @@ class CrawlPage:
             ry = by - 32 - i * 24
             draw_static_text(x + 24, ry, label, 13, config.HUD_LABEL)
             draw_static_text(x + 130, ry, value[:46], 13, config.WIKI_TEXT)
+        for i, name in enumerate(info.get('unlocks', [])):               # 이 사이트를 넘겨 새로 해금 (창 아래 금색)
+            line = '새 크롤러 해금: %s — 홈의 크롤러 설치에서 고를 수 있음' % name
+            draw_static_text((config.SCREEN_W - text_width(line, 16, 'bold')) / 2, y - 40 - i * 26, line, 16, config.COLOR_GOLD, 1.0, 'bold')
 
     def draw_report(self, camera, fill):
         # 오류 보고서: 고정폭 글씨의 충돌 로그. 제목 줄 → 구분선 → 항목들(한 줄씩 나타남) → 구분선 → 버튼 칸

@@ -476,9 +476,9 @@ SPIKE_STOP = 1.5          # 멈추는 시간 (초)
 MAG_R = 60                # MAG: 그 다리가 디딜 때 이 반경 안의 안 먹은 링크 하나를 끌어와 먹음 (px)
 ABILITY_FX = 0.35         # 능력이 쓰일 때 퍼지는 고리 시간 (초)
 CRAWLER_KINDS = ['box', 'tri', 'orb']   # 크롤러 종류 (python main.py tri / orb 로 시험)
-# 해금 (S13): 'any' = 아무 크롤러로 한 판을 끝내면 / ('with', 종류) = 그 크롤러로 한 판을 끝내면
-# PRD 원안은 '스테이지 3 클리어 → △, 스테이지 5 클리어 → ○' — 스테이지 4–5(S15)가 생기면 되돌릴 수 있게 여기 둠
-UNLOCK = {'tri': ('any',), 'orb': ('with', 'tri')}
+# 해금: ('site', 사이트 id, 이름) = 그 사이트를 넘기면 (판 중간에도 바로) — PRD 원안 '스테이지 3 → △, 스테이지 5 → ○' (S15-6)
+# ('any',) = 아무 크롤러로 한 판을 끝내면 / ('with', 종류) = 그 크롤러로 한 판을 끝내면 (S13 임시 규칙, 이제 안 씀)
+UNLOCK = {'tri': ('site', 'shop', '쇼핑몰(스테이지 3)'), 'orb': ('site', 'mail', '메일(스테이지 5)')}
 KIND_INFO = {    # 설치 마법사에 보이는 설명
     'box': {'name': '□ 사각형', 'tag': '기본형 — 걷고 달리는 크롤러',
             'lines': ['마우스 쪽으로 기어감, 좌클릭을 누르면 질주', '우클릭 WAVE: 앞으로 뛰어 돌진하는 동안 무적',
@@ -500,7 +500,7 @@ WIZ_OPEN = 0.3            # 입장: 마법사 창이 커지며 열리는 시간 
 WIZ_STEP = 0.35           # 설치: 몸 조각(마디·다리)이 하나씩 생기는 간격 (초)
 WIZ_EYE_FLY = 0.45    # 마지막에 눈이 머리로 뛰어오르는 시간 (초)
 WIZ_SCATTER = 0.7     # 설치 화면에 들어올 때 옛 몸이 흩어져 사라지는 시간 (초)
-STAGE_ORDER = ['wiki', 'news', 'shop']   # 한 판의 사이트 순서 (data/stages/<id>.json) — 홈에서 시작해 차례로
+STAGE_ORDER = ['wiki', 'news', 'shop', 'video', 'mail']   # 한 판의 사이트 순서 (data/stages/<id>.json) — 홈에서 시작해 차례로
 DEMO_ORDER = ['demo_wiki', 'demo_news', 'demo_shop']   # 데모 판 (python main.py demo): 사이트마다 링크 하나 → 적이 다 모인 목표 문서로 바로
 ADBAR_H = 34              # 광고 바 높이 (px) — 화면 폭 전체를 가로로 막는 벽 (동영상 적, S15-3)
 ADBAR_FIRST = 6.0         # 문서에 들어와서 첫 광고까지 (초)
