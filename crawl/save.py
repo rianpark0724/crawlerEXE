@@ -11,6 +11,7 @@ DEFAULT = {
     'kind': 'box',                # 마지막으로 설치한 크롤러 (다음에 켜면 이걸로)
     'runs': {},                   # 크롤러별로 한 판을 끝낸 횟수 {kind: n}
     'kind_best': {},              # 크롤러별 최고 기록 {kind: {score, grade, time}} — 설치 마법사 목록에 보임
+    'seen': [],                   # 마주친 적 (도감 항목 이름, data/codex.json) — 처음 화면에 나타날 때 적음
 }
 data = dict(DEFAULT)
 dev_unlock = [False]              # F12 임시 전체 해금 (저장 안 함)
@@ -50,6 +51,20 @@ def unlock_text(kind):
     if rule[0] == 'any':
         return '한 판을 끝내면 해금'
     return '%s로 한 판을 끝내면 해금' % config.KIND_INFO[rule[1]]['name']
+
+
+def see(entry):
+    # 적을 처음 마주침: 도감에 적어 둠 (이미 있으면 그대로). 새로 적었으면 True
+    if entry in data['seen']:
+        return False
+    data['seen'] = data['seen'] + [entry]
+    write()
+    return True
+
+
+def seen(entry):
+    # 도감에 보일지 (F12 임시 해금 중엔 전부)
+    return dev_unlock[0] or entry in data['seen']
 
 
 def set_kind(kind):

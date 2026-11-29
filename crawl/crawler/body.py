@@ -43,6 +43,7 @@ class Body:
         self.stun = 0.0                              # 남은 경직 시간 — 머리가 움직이지도 돌지도 않음
         self.dust_timer = 0.0                        # 다리 없이 끌리는 마디의 다음 먼지까지 남은 시간
         self.iframe = 0.0                            # 피격 후 무적이 남은 시간 (깜빡임)
+        self.safe = False                            # 도감 관찰 중: 아무것에도 맞지 않음 (깜빡임 없이)
         self.digest_t = None                         # 소화 빛이 흘러간 시간 (None = 없음)
         self.drop_h, self.drop_v = 0.0, 0.0          # 구멍으로 새 문서에 떨어져 들어올 때 높이·속도
         self.stored = 0                              # 몸에 저장된 데이터 조각 수 (play_mode가 섭취 상태로 정함)
@@ -140,7 +141,7 @@ class Body:
 
     def hit_ok(self, i):
         # 마디 i(와 그 다리)가 지금 맞을 수 있는지: 피격 무적도 WAVE 공중도 아니어야 함
-        return self.iframe <= 0 and not self.invincible(i)
+        return self.iframe <= 0 and not self.invincible(i) and not self.safe
 
     def blink(self):
         # 피격 무적 중 깜빡임: HIT_BLINK 간격으로 흐린 프레임

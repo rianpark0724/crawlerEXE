@@ -14,7 +14,9 @@
   "safe_start": true,
   "actions": [
     "@start",
+    "@tutorial",
     "@install",
+    "@codex",
     "@quit"
   ],
   "pages": {}

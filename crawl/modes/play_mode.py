@@ -33,6 +33,8 @@ from world.mail_enemies import SpamSwarm, AttachBomb
 from world.darkness import Darkness
 from world.boss import VaccineCore, Shot, BossEye
 from world.home_deco import HomeTitle, SiteStack
+from world import codex
+from world.stage import rewrite
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
 from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture, blend_add, new_canvas
 from ui import debug_view
@@ -148,6 +150,14 @@ def reset_site(site_id):
     paused[0] = False
     chew_jolt[0] = 0.0
     site = load_site(site_id)
+    if 'kind_words' in site:                        # 튜토리얼: {이름}·{능력} 같은 자리를 지금 크롤러의 글로
+        words = site['kind_words'][crawler_kind]
+
+        def fill(s):
+            for k, v in words.items():
+                s = s.replace('{%s}' % k, v)
+            return s
+        site['docs'] = {t: rewrite(d, fill) for t, d in site['docs'].items()}
     frontier, visited, pages, history, next_doc, opening = [], [], {}, [], None, None
     cleared, messages, clear_timer, clear_spot = False, [], 0.0, None
     lost, lost_timer = False, 0.0
@@ -196,7 +206,9 @@ def open_home():
     goal_reveal[0] = None
     doc = site['docs']['home']
     doc['lines'] = ['배가 고프다면 [[@start|크롤링을 시작한다]].',
+                    '처음이라면 [[@tutorial|기어가는 법부터 배운다]].',
                     '몸을 바꾸고 싶다면 [[@install|새 크롤러를 설치한다]].',
+                    '[[@codex|지금까지 마주친 것들을 펼쳐 본다]].',
                     '지쳤다면 [[@quit|잠든다]].']
     doc['hint'] = '파란 글자를 밟아 먹고, 먹은 껍데기 위에 잠시 서서 갉으면 그곳으로 떨어진다'
     best = save.data['best']
@@ -209,6 +221,32 @@ def open_home():
         d = s['docs'][s['start']]
         sites.append((s['name'], s['url'] + s['start'], Page(d, set(s['docs']), LAYOUTS[d.get('layout', s['layout'])])))
     home_deco[0] = (HomeTitle(page.height), SiteStack(sites, page.height))
+
+
+def open_codex():
+    # crawl://codex — 도감 (S19): 마주친 적의 목차 · 항목 · 관찰 문서를 지금 저장 기록으로 새로 만든다
+    global goal
+    reset_site('codex')
+    goal = {'page': None, 'keyword': '-', 'hops': 0}
+    goal_reveal[0] = None
+    docs, setups = codex.build(save.seen)
+    site['docs'] = docs
+    site['pages'] = setups                          # 관찰 문서: 그 적만 배치
+    open_doc(codex.INDEX)
+
+
+def note_seen():
+    # 화면에 나타난 적을 도감에 적음 (처음이면 '도감에 기록' 알림)
+    found = [codex.SEEN.get(type(e).__name__) for e in page.enemies if e.active(camera)]
+    if purge is not None or installer is not None:
+        found.append('purge')
+    top = camera.y + config.SCREEN_H
+    if any(camera.y <= y <= top for x, y, w, h, bid in page.baits):
+        found.append('bait' if page.style.BAIT_PREFIX else 'phish')   # 뉴스 낚시 링크 / 메일 피싱 링크
+    for entry in found:
+        if entry and save.see(entry):
+            head = body.segs[0]
+            messages.append([head.x, head.y + 44, '도감에 기록: ' + codex.load()['entries'][entry]['name'], 0.0])
 
 
 def show_page(new_page):
@@ -231,6 +269,7 @@ def show_page(new_page):
     else:
         body.place(*page.spawn())                   # 문서 이동: 같은 몸을 맨 위에 다시 세움 (자란 마디·잃은 다리 유지)
     body.on_land = on_land                          # 착지 이벤트 연결
+    body.safe = site is not None and site['id'] == 'codex' and not isinstance(new_page, CrawlPage)   # 도감 관찰: 안 맞음
     if not isinstance(new_page, CrawlPage):
         body.iframe = max(body.iframe, config.ARRIVE_IFRAME)   # 새 문서에 들어오면 잠깐 무적 (들어오자마자 맞지 않게)
     fade = config.PAGE_FADE_TIME
@@ -243,10 +282,11 @@ def open_doc(title):
         if title == goal['page']:
             doc = mark_goal(doc, goal['keyword'], goal.get('slot'))   # 목표 문서: 키워드 자리 중 하나를 금색 키워드로 (데모는 정해 둔 자리)
         layout = LAYOUTS[doc.get('layout', site['layout'])]   # 문서에 layout이 있으면 그 모양 (404: 지나온 사이트들의 잔해)
-        titles = set(site['docs']) | set(site.get('actions', []))   # 홈: '@start' 같은 할 일도 파란 링크
+        titles = set(site['docs']) | set(site.get('actions', [])) | set(doc.get('link_titles', []))   # 홈: '@start' 같은 할 일도 · 도감 관찰: 그 사이트 문서도 파랗게
         pages[title] = Page(doc, titles, layout)  # 링크 색은 사이트의 문서 제목으로, 모양은 사이트(또는 문서) layout으로
         if warm_canvas[0] is None:
             warm_canvas[0] = new_canvas()
+        pages[title].quota = doc.get('quota')      # 문서마다 먹어야 할 수 (없으면 사이트의 page_quota)
         pages[title].prewarm(warm_canvas[0])         # 그림·글자를 미리 (처음 화면에 나올 때 멈칫하지 않게)
         setup = site['pages'].get(title, {})
         counts = setup.get('enemies', {})           # 이 문서의 적 종류별 개수
@@ -587,7 +627,8 @@ def open_lost():
 
 def exit_need():
     # 출구가 열리려면 이 문서에서 더 먹어야 할 링크 수 (문서의 링크가 page_quota보다 적으면 전부)
-    quota = min(site['page_quota'], len(page.groups))
+    need = getattr(page, 'quota', None)
+    quota = min(site['page_quota'] if need is None else need, len(page.groups))
     return max(0, quota - page.eaten_count())
 
 
@@ -609,7 +650,7 @@ def toggle_pause():
     if paused[0]:
         resume_play()
         return
-    if isinstance(page, CrawlPage) or opening is not None or lost or cleared or frozen[0] or site['id'] == 'home':
+    if isinstance(page, CrawlPage) or opening is not None or lost or cleared or frozen[0] or site['id'] in ('home', 'codex'):
         return                                        # (홈 페이지에선 일시정지 없음)
     paused[0] = True
     head = body.segs[0]
@@ -655,6 +696,8 @@ def chew_spots():
     boxes = {}
     for x, y, w, h, text, target, lid in page.links:
         group = page.groups[lid]
+        if target not in site['docs'] and not target.startswith('@'):
+            continue                                 # 갈 문서가 없음 (도감 관찰 문서의 원래 사이트 링크)
         if group['eaten'] and group['age'] >= config.CHEW_FRESH and target != page.title:   # 막 먹은 링크는 아직
             if lid in boxes:                         # 여러 조각 링크: 상자를 합침
                 bx, by, bw, bh, t, tg = boxes[lid]
@@ -863,7 +906,7 @@ def music_now():
             n -= 1                                     # 과부하 직후(페이즈는 이미 올랐음): 도망·복귀 전까지 이전 파트 유지
         part = config.BGM_BOSS[min(n, len(config.BGM_BOSS)) - 1]
         return part, config.BGM_BURST, 1.0              # 이름·복귀 순간 '확'
-    return config.BGM_SITES.get(site['id'] if site else 'home', ['pad']), None, 1.0
+    return config.BGM_SITES.get(site['id'] if site else 'home', config.BGM_SITES['home']), None, 1.0
 
 
 def update_music():
@@ -900,7 +943,8 @@ def update_autoplay():
         if not isinstance(e, Autoplay):
             continue
         if e.card is not None and not e.card['title']:
-            far = [t for t, d in site['docs'].items() if d.get('kind') == 'watch' and t not in (page.title, goal['page'])]
+            far = [t for t, d in site['docs'].items() if d.get('kind') == 'watch' and t not in (page.title, goal['page'])
+                   and site['id'] != 'codex']        # 도감 관찰: 같은 영상으로 다시
             fresh = [t for t in far if t not in visited] or far
             e.card['title'] = random.choice(fresh) if fresh else page.title
         if e.card is not None and e.go:
@@ -1447,6 +1491,11 @@ def start_opening(action, rect, color):
         name, url = 'HOME', '/home'
     elif action[0] == 'install':
         name, url = 'INSTALL', '/install'
+    elif action[0] == 'tutorial':
+        tut = load_site('tutorial')
+        name, url = tut['start'], tut['url'] + tut['start']
+    elif action[0] == 'codex':
+        name, url = codex.INDEX, '/codex/' + codex.INDEX
     elif action[0] in ('next', 'start'):              # 다음 사이트 / 처음부터 (첫 사이트)
         order = stage_order
         sid = order[0] if action[0] == 'start' else order[order.index(site['id']) + 1]
@@ -1472,6 +1521,8 @@ def do_action(action):
             visited.remove(action[1])                 # 자동재생으로 끌려온 영상은 방문 수에 안 셈
         body.drop()                                   # 구멍으로 떨어져 들어옴
         arrive_hole[0] = config.ARRIVE_HOLE_TIME
+    elif action[0] == 'complete' and site['id'] == 'tutorial':
+        open_home()                                   # 튜토리얼 끝: 기록·해금 없이 홈으로
     elif action[0] == 'complete':
         site_unlocks[:] = save.clear_site(site['id'])  # 쇼핑몰 → △, 메일 → ○ (판 중간에도 바로 해금)
         legs_now = len(body.all_legs())
@@ -1494,6 +1545,10 @@ def do_action(action):
         if body is not None and body.in_funnel:
             body = None                               # 깔때기로 짜낸 몸 대신 새 몸으로 홈에 나타남
         open_home()
+    elif action[0] == 'tutorial':
+        init('tutorial')                              # 튜토리얼: 새 몸으로 (지금 크롤러 종류)
+    elif action[0] == 'codex':
+        open_codex()
     elif action[0] == 'start':
         init(stage_order[0])                          # 새 판: 새 몸으로 첫 사이트부터 (데모 판이면 데모 첫 사이트)
 
@@ -1572,6 +1627,8 @@ def update():
     if home_deco[0] is not None:
         for deco in home_deco[0]:
             deco.update(game_framework.frame_time)    # 홈: 로고 블록이 다시 자람 · 사이트 창이 바뀜
+    if not isinstance(page, CrawlPage) and site['id'] not in ('home', 'codex', 'tutorial'):
+        note_seen()                                   # 처음 마주친 적 → 도감
     for enemy in page.enemies:
         if enemy.active(camera):                      # 화면 ± ENEMY_ACTIVE_PAD 안의 적만 움직임
             enemy.update(game_framework.frame_time, footprints)
@@ -1674,7 +1731,7 @@ def squeeze_top(dt):
         r = body.seg_size(i) / 2
         if seg.y + r > top:
             seg.y = top - r
-        if body.invincible(i) or feed['cut'] > 0:
+        if body.invincible(i) or feed['cut'] > 0 or body.safe:
             continue                                  # WAVE·FOLD·BALL 무적이면 안 잘림
         for leg in seg.legs:
             if leg.foot_y > top:

@@ -1,0 +1,18 @@
+{
+  "id": "codex",
+  "name": "도감",
+  "url": "/codex/",
+  "layout": "wiki",
+  "pages_dir": "codex",
+  "start": "크롤러 도감",
+  "targets": [],
+  "min_pages": 1,
+  "min_hops": 0,
+  "page_quota": 1,
+  "par_time": 99999,
+  "no_purge": true,
+  "actions": [
+    "@home"
+  ],
+  "pages": {}
+}
