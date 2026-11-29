@@ -1,0 +1,98 @@
+{
+  "title": "1박 2일 바닷가 소도시 여행 브이로그",
+  "kind": "watch",
+  "image": "video/trip_sea.png",
+  "duration": "21:05",
+  "played": 0.32,
+  "tags": "#국내여행 #바닷가 #1박2일",
+  "channel": "주말여행자",
+  "subs": "구독자 18만명",
+  "views": "조회수 27만회",
+  "date": "4일 전",
+  "likes": "1.6만",
+  "description": [
+    "기차로 2시간, 작은 바닷가 마을에 다녀왔어요.",
+    "숙소는 바다가 보이는 민박, 저녁은 시장에서 산 {{회|김밥}}과 컵라면.",
+    "새벽 일출 보고 돌아오는 길에 들은 노래 → [[비 오는 날 듣기 좋은 로파이 플레이리스트 1시간|로파이 플레이리스트]]"
+  ],
+  "comments": [
+    {
+      "user": "여행러",
+      "text": "민박 정보 알 수 있을까요?",
+      "likes": "150",
+      "time": "1일 전"
+    },
+    {
+      "user": "운동중",
+      "text": "[[하루 15분 홈트 · 층간소음 없는 버전|홈트]] 하고 이 영상 보는 게 루틴",
+      "likes": "72",
+      "time": "1일 전"
+    }
+  ],
+  "up_next": [
+    {
+      "title": "[[비 오는 날 듣기 좋은 로파이 플레이리스트 1시간]]",
+      "channel": "잔잔한 오후",
+      "views": "조회수 320만회 · 1년 전",
+      "image": "video/music_lofi.png",
+      "duration": "1:00:12"
+    },
+    {
+      "title": "[[자취생 10분 김치볶음밥 (계란 반숙 꿀팁)]]",
+      "channel": "자취요리 연구소",
+      "views": "조회수 41만회 · 2일 전",
+      "image": "video/cook_rice.png",
+      "duration": "9:58"
+    },
+    {
+      "title": "[[하루 15분 홈트 · 층간소음 없는 버전]]",
+      "channel": "홈트레이닝 매일",
+      "views": "조회수 110만회 · 2주 전",
+      "image": "video/gym_home.png",
+      "duration": "15:30"
+    },
+    {
+      "title": "[[크롤러 처음 키워봤습니다 · 사각형 지네 입양 브이로그]]",
+      "channel": "웹동 일상",
+      "views": "조회수 41만회 · 3일 전",
+      "image": "video/vlog.png",
+      "duration": "12:40"
+    },
+    {
+      "title": "위키 문서 편집 전쟁 레전드 모음",
+      "channel": "편집왕",
+      "views": "조회수 15만회 · 2주 전",
+      "image": "video/deco_edit.png",
+      "duration": "21:30"
+    },
+    {
+      "title": "웹페이지 밤 산책 ASMR 3시간 (글줄 넘기는 소리)",
+      "channel": "잔잔한 웹",
+      "views": "조회수 210만회 · 1년 전",
+      "image": "video/deco_asmr.png",
+      "duration": "3:02:11"
+    }
+  ],
+  "shorts": [
+    {
+      "title": "[[쇼츠: 3초 만에 계란 까는 법]]",
+      "image": "video/s_egg.png",
+      "views": "조회수 88만회"
+    },
+    {
+      "title": "[[쇼츠: 보스전 마지막 1HP 역전]]",
+      "image": "video/s_boss.png",
+      "views": "조회수 41만회"
+    },
+    {
+      "title": "[[쇼츠: 편의점 신상 솔직 후기]]",
+      "image": "video/s_cvs.png",
+      "views": "조회수 19만회"
+    },
+    {
+      "title": "[[쇼츠: 고양이가 키보드 밟았을 때]]",
+      "image": "video/s_cat.png",
+      "views": "조회수 230만회"
+    }
+  ]
+}

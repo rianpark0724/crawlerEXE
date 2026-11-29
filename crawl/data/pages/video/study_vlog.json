@@ -1,0 +1,98 @@
+{
+  "title": "시험 2주 전 공부 브이로그 · 새벽 5시 기상",
+  "kind": "watch",
+  "image": "video/study_vlog.png",
+  "duration": "24:11",
+  "played": 0.21,
+  "tags": "#공부브이로그 #스터디윗미",
+  "channel": "새벽공부",
+  "subs": "구독자 9.8만명",
+  "views": "조회수 15만회",
+  "date": "1주 전",
+  "likes": "1.3만",
+  "description": [
+    "시험 2주 전, 하루 루틴을 그대로 담았어요. 5시 기상 → 산책 → 공부 3시간 → 아침.",
+    "집중이 안 될 때는 {{타이머|알람}}를 50분 / 10분으로 맞춰 둡니다.",
+    "공부할 때 틀어 두는 음악 → [[비 오는 날 듣기 좋은 로파이 플레이리스트 1시간|로파이 플레이리스트]]"
+  ],
+  "comments": [
+    {
+      "user": "고3",
+      "text": "같이 5시에 일어났어요 화이팅. {{타이머|스톱워치}} 꿀팁 감사해요",
+      "likes": "780",
+      "time": "1일 전"
+    },
+    {
+      "user": "직장인",
+      "text": "퇴근하고 [[하루 15분 홈트 · 층간소음 없는 버전|15분 홈트]] 하고 공부합니다",
+      "likes": "95",
+      "time": "1일 전"
+    }
+  ],
+  "up_next": [
+    {
+      "title": "[[비 오는 날 듣기 좋은 로파이 플레이리스트 1시간]]",
+      "channel": "잔잔한 오후",
+      "views": "조회수 320만회 · 1년 전",
+      "image": "video/music_lofi.png",
+      "duration": "1:00:12"
+    },
+    {
+      "title": "[[자취생 10분 김치볶음밥 (계란 반숙 꿀팁)]]",
+      "channel": "자취요리 연구소",
+      "views": "조회수 41만회 · 2일 전",
+      "image": "video/cook_rice.png",
+      "duration": "9:58"
+    },
+    {
+      "title": "[[하루 15분 홈트 · 층간소음 없는 버전]]",
+      "channel": "홈트레이닝 매일",
+      "views": "조회수 110만회 · 2주 전",
+      "image": "video/gym_home.png",
+      "duration": "15:30"
+    },
+    {
+      "title": "[[3만 원대 무선 키보드 5종 비교 리뷰]]",
+      "channel": "가성비 리뷰",
+      "views": "조회수 62만회 · 3주 전",
+      "image": "video/tech_keyboard.png",
+      "duration": "14:37"
+    },
+    {
+      "title": "위키 문서 편집 전쟁 레전드 모음",
+      "channel": "편집왕",
+      "views": "조회수 15만회 · 2주 전",
+      "image": "video/deco_edit.png",
+      "duration": "21:30"
+    },
+    {
+      "title": "웹페이지 밤 산책 ASMR 3시간 (글줄 넘기는 소리)",
+      "channel": "잔잔한 웹",
+      "views": "조회수 210만회 · 1년 전",
+      "image": "video/deco_asmr.png",
+      "duration": "3:02:11"
+    }
+  ],
+  "shorts": [
+    {
+      "title": "[[쇼츠: 보스전 마지막 1HP 역전]]",
+      "image": "video/s_boss.png",
+      "views": "조회수 41만회"
+    },
+    {
+      "title": "[[쇼츠: 편의점 신상 솔직 후기]]",
+      "image": "video/s_cvs.png",
+      "views": "조회수 19만회"
+    },
+    {
+      "title": "[[쇼츠: 고양이가 키보드 밟았을 때]]",
+      "image": "video/s_cat.png",
+      "views": "조회수 230만회"
+    },
+    {
+      "title": "[[쇼츠: 3초 만에 계란 까는 법]]",
+      "image": "video/s_egg.png",
+      "views": "조회수 88만회"
+    }
+  ]
+}

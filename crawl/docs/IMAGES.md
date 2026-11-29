@@ -280,3 +280,8 @@
 - 내용: 위쪽에 아래로 좁아지는 깔때기, 주둥이에서 0과 1 모양의 빛나는 작은 조각들이 주르륵 흘러 아래 투명한 통에 청록색 주스로 고임. 요리 쇼츠 같은 밝은 조명.
 - 피할 것: 읽을 수 있는 글자
 - 상태: 완료
+
+### 일상 영상 (S15 문서 늘리기) — 요청서는 내용 보충 때 작성
+지금은 회색 자리로 나온다. 내용이 정해지면 위 양식대로 항목을 채운다.
+- 시청 페이지 (1280 × 720): `video/game_boss.png` · `video/cook_rice.png` · `video/study_vlog.png` · `video/tech_keyboard.png` · `video/music_lofi.png` · `video/trip_sea.png` · `video/gym_home.png` — 상태: 요청 예정
+- 쇼츠 (720 × 1280): `video/s_cat.png` · `video/s_egg.png` · `video/s_boss.png` · `video/s_cvs.png` — 상태: 요청 예정

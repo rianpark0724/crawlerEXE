@@ -1,0 +1,105 @@
+{
+  "title": "자취생 10분 김치볶음밥 (계란 반숙 꿀팁)",
+  "kind": "watch",
+  "image": "video/cook_rice.png",
+  "duration": "9:58",
+  "played": 0.58,
+  "tags": "#자취요리 #10분요리 #김치볶음밥",
+  "channel": "자취요리 연구소",
+  "subs": "구독자 23만명",
+  "views": "조회수 41만회",
+  "date": "2일 전",
+  "likes": "1.2만",
+  "description": [
+    "재료: 신김치 한 컵, 밥 한 공기, 대파, 계란, 버터 한 조각.",
+    "김치는 먼저 버터에 볶아야 신맛이 날아가요. 마지막에 {{참기름|간장}} 한 바퀴가 포인트입니다.",
+    "계란 껍질 쉽게 까는 법은 쇼츠로 → [[쇼츠: 3초 만에 계란 까는 법|3초 계란]]",
+    "다음 영상은 편의점 재료로만 만드는 요리입니다."
+  ],
+  "comments": [
+    {
+      "user": "자취3년차",
+      "text": "버터 넣으니까 진짜 맛이 달라요. {{참기름|깨}}은 필수",
+      "likes": "1.1천",
+      "time": "1일 전"
+    },
+    {
+      "user": "수험생",
+      "text": "[[시험 2주 전 공부 브이로그 · 새벽 5시 기상|공부 브이로그]] 보면서 먹는 중",
+      "likes": "230",
+      "time": "1일 전"
+    },
+    {
+      "user": "여행가고싶다",
+      "text": "[[1박 2일 바닷가 소도시 여행 브이로그|바닷가 여행]] 숙소에서 해 먹었어요",
+      "likes": "64",
+      "time": "1일 전"
+    }
+  ],
+  "up_next": [
+    {
+      "title": "[[하루 15분 홈트 · 층간소음 없는 버전]]",
+      "channel": "홈트레이닝 매일",
+      "views": "조회수 110만회 · 2주 전",
+      "image": "video/gym_home.png",
+      "duration": "15:30"
+    },
+    {
+      "title": "[[시험 2주 전 공부 브이로그 · 새벽 5시 기상]]",
+      "channel": "새벽공부",
+      "views": "조회수 15만회 · 1주 전",
+      "image": "video/study_vlog.png",
+      "duration": "24:11"
+    },
+    {
+      "title": "[[1박 2일 바닷가 소도시 여행 브이로그]]",
+      "channel": "주말여행자",
+      "views": "조회수 27만회 · 4일 전",
+      "image": "video/trip_sea.png",
+      "duration": "21:05"
+    },
+    {
+      "title": "[[보스 3페이즈 노히트 공략 · 패턴 전부 정리]]",
+      "channel": "공략왕 게임채널",
+      "views": "조회수 87만회 · 5일 전",
+      "image": "video/game_boss.png",
+      "duration": "18:24"
+    },
+    {
+      "title": "캡차 100번 연속 통과하는 법 (진짜 됨)",
+      "channel": "보안 꿀팁",
+      "views": "조회수 77만회 · 3개월 전",
+      "image": "video/deco_captcha.png",
+      "duration": "9:48"
+    },
+    {
+      "title": "위키 문서 편집 전쟁 레전드 모음",
+      "channel": "편집왕",
+      "views": "조회수 15만회 · 2주 전",
+      "image": "video/deco_edit.png",
+      "duration": "21:30"
+    }
+  ],
+  "shorts": [
+    {
+      "title": "[[쇼츠: 3초 만에 계란 까는 법]]",
+      "image": "video/s_egg.png",
+      "views": "조회수 88만회"
+    },
+    {
+      "title": "[[쇼츠: 보스전 마지막 1HP 역전]]",
+      "image": "video/s_boss.png",
+      "views": "조회수 41만회"
+    },
+    {
+      "title": "[[쇼츠: 편의점 신상 솔직 후기]]",
+      "image": "video/s_cvs.png",
+      "views": "조회수 19만회"
+    },
+    {
+      "title": "[[쇼츠: 고양이가 키보드 밟았을 때]]",
+      "image": "video/s_cat.png",
+      "views": "조회수 230만회"
+    }
+  ]
+}

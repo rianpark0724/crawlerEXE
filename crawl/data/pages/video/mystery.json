@@ -3,7 +3,7 @@
   "kind": "watch",
   "image": "video/mystery.png",
   "duration": "14:05",
-  "played": 0.21,
+  "played": 0.12,
   "tags": "#미스터리 #제보 #크롤러 #실제상황",
   "channel": "미스터리 웹",
   "subs": "구독자 112만명",
@@ -58,6 +58,20 @@
       "duration": "1:02:18"
     },
     {
+      "title": "[[보스 3페이즈 노히트 공략 · 패턴 전부 정리]]",
+      "channel": "공략왕 게임채널",
+      "views": "조회수 87만회 · 5일 전",
+      "image": "video/game_boss.png",
+      "duration": "18:24"
+    },
+    {
+      "title": "[[시험 2주 전 공부 브이로그 · 새벽 5시 기상]]",
+      "channel": "새벽공부",
+      "views": "조회수 15만회 · 1주 전",
+      "image": "video/study_vlog.png",
+      "duration": "24:11"
+    },
+    {
       "title": "웹페이지 밤 산책 ASMR 3시간 (글줄 넘기는 소리)",
       "channel": "잔잔한 웹",
       "views": "조회수 210만회 · 1년 전",
@@ -70,35 +84,28 @@
       "views": "조회수 77만회 · 3개월 전",
       "image": "video/deco_captcha.png",
       "duration": "9:48"
-    },
-    {
-      "title": "위키 문서 편집 전쟁 레전드 모음",
-      "channel": "편집왕",
-      "views": "조회수 15만회 · 2주 전",
-      "image": "video/deco_edit.png",
-      "duration": "21:30"
     }
   ],
   "shorts": [
     {
-      "title": "[[쇼츠: 접히는 세모 크롤러]]",
-      "image": "video/short_fold.png",
-      "views": "조회수 9.1만회"
+      "title": "[[쇼츠: 3초 만에 계란 까는 법]]",
+      "image": "video/s_egg.png",
+      "views": "조회수 88만회"
     },
     {
-      "title": "[[쇼츠: 데이터 주스 만드는 법]]",
-      "image": "video/short_juice.png",
-      "views": "조회수 33만회"
+      "title": "[[쇼츠: 보스전 마지막 1HP 역전]]",
+      "image": "video/s_boss.png",
+      "views": "조회수 41만회"
     },
     {
-      "title": "[[쇼츠: 크롤러 하품하는 소리]]",
-      "image": "video/short_yawn.png",
-      "views": "조회수 48만회"
+      "title": "[[쇼츠: 편의점 신상 솔직 후기]]",
+      "image": "video/s_cvs.png",
+      "views": "조회수 19만회"
     },
     {
-      "title": "[[쇼츠: 링크 한 입에 먹기 챌린지]]",
-      "image": "video/short_bite.png",
-      "views": "조회수 120만회"
+      "title": "[[쇼츠: 고양이가 키보드 밟았을 때]]",
+      "image": "video/s_cat.png",
+      "views": "조회수 230만회"
     }
   ]
 }
