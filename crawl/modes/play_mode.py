@@ -745,8 +745,8 @@ def handle_events():
             mouse_x = event.x
             mouse_y = config.SCREEN_H - 1 - event.y
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT and isinstance(body, TriBody):
-            if not paused[0]:
-                body.order_dash(*mouse_world())   # △ 좌클릭: 클릭 지점까지 직진 돌진
+            if not paused[0] and wiz is None:
+                body.order_dash(*mouse_world())   # △ 좌클릭: 클릭 지점까지 직진 돌진 (일시정지·설치 마법사 중엔 눈만 움직임)
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT:
             left_down = True
         elif event.type == SDL_MOUSEBUTTONUP and event.button == SDL_BUTTON_LEFT:
@@ -1955,8 +1955,8 @@ def draw():
         draw_pause()                                  # 멈춘 세상 위 어두운 막 + 칸 (크롤러는 그 위에)
     body.draw(camera)                                 # (깔때기 주둥이 속으로 들어간 마디는 그리지 않음)
     draw_hook()                                       # 피싱 낚싯줄 (메일)
-    if isinstance(body, TriBody) and not paused[0] and opening is None and body.dying is None:
-        draw_tri_aim()                                # △ 목적지 표시
+    if isinstance(body, TriBody) and not paused[0] and wiz is None and opening is None and body.dying is None:
+        draw_tri_aim()                                # △ 목적지 표시 (설치 마법사 중엔 몸이 분해되고 눈만 다니므로 없음)
     if paused[0]:
         pause_eye.draw(camera)                        # 머리에서 빠져나온 네모 눈
     for x, y, age, kind, hit in ability_fx:          # 능력: SPIKE는 빨간 고리가 바깥으로, MAG는 보라 고리가 안으로
