@@ -29,6 +29,7 @@ SITE_DEFAULTS = {
     'par_time': 60,
     'autoscroll': 0,
     'dark': False,
+    'darkness': False,    # 암흑 모드 (S16-1): 발 주변만 보임 — 스테이지 6 /404
     'pages': {},
     'layout': 'wiki',     # 문서 모양: wiki / news / shop / video / mail (LAYOUTS)
     'name': '',           # 홈·결과 페이지에 보일 사이트 이름 (비면 id)

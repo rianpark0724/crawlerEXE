@@ -569,6 +569,15 @@ BOMB_ARM = 1.4            # 실행 게이지가 차는 경고 (초) — 범위 �
 BOMB_SPEED = 260          # 충격파 고리가 퍼지는 속도 (px/s)
 BOMB_MAX = 460            # 고리가 퍼지는 최대 반지름 (px)
 BOMB_BAND = 18            # 고리 두께 (px) — 이 띠에 닿으면 맞음, WAVE로 뛰어넘음
+DARK_CELL = 8             # 암흑 모드: 어둡기를 정하는 칸 크기 (px) — 작을수록 부드럽고 무거움 (8px에서 프레임 약 8ms)
+DARK_FOOT_R = 60          # 발마다 보이는 반지름 (px) — PRD 10.1 스테이지 6
+DARK_HEAD_R = 42          # 머리 둘레 보이는 반지름 (px)
+DARK_SOFT = 0.45          # 반지름의 이 비율 안은 완전히 밝고, 바깥으로 서서히 어두워짐
+DARK_FLASH_R = 130        # 착지 섬광 반지름 (px)
+DARK_FLASH_T = 0.35       # 착지 섬광이 줄어드는 시간 (초)
+DARK_ALPHA = 0.97         # 가장 어두운 곳의 어둡기 (1 = 완전히 까맘)
+DARK_STEPS = 8            # 어둡기 단계 수 (같은 단계끼리 이어 그림)
+DARK_LINK_GLOW = 0.22     # 어둠 속 파란 링크가 비치는 밝기
 SHORT_H = 450             # 쇼츠 카드 높이 (px, 9:16) — 화면에 카드 하나가 가운데
 SHORT_W = SHORT_H * 9 // 16
 SHORT_GAP = 24            # 카드 사이 틈 (px). 한 번 넘길 때 SHORT_H + SHORT_GAP만큼 → 화면 아래쪽 (보이는 창 − 넘김) px만 안전

@@ -30,6 +30,7 @@ from world.ads import AdSpawner
 from world.shop_enemies import Captcha, Vaccine, StarThrower, StarShot, TimeDeal, Recommender, Cart, CartRush
 from world.video_enemies import AdBar, MiniPlayer, MiniWindow, Autoplay, Buffering, DoubleTap, SubscribeButton
 from world.mail_enemies import SpamSwarm, AttachBomb
+from world.darkness import Darkness
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
 from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom
 from ui import debug_view
@@ -75,6 +76,7 @@ crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 
 feed = {'k': 0, 't': 0.0, 'move': None, 'from': 0.0, 'cut': 0.0}   # 쇼츠 화면: 지금 카드 · 재생 시간 · 넘어가는 중(지난 시간) · 다리 잘림 간격
 hook = [None]                 # 피싱 낚싯줄 {줄 끝 화면 좌표·속도·목적지, 't', 'drain'} (메일) — 걸려 있지 않으면 None
 site_unlocks = []             # 방금 넘긴 사이트로 새로 해금된 크롤러 (전송 창·최종 화면에 표시)
+darkness = Darkness()         # 암흑 모드 (사이트 설정 darkness) — 발 주변 빛·착지 섬광
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -204,6 +206,7 @@ def show_page(new_page):
     camera = Camera(page.height)                    # 페이지 맨 위에서 시작
     feed.update({'k': 0, 't': 0.0, 'move': None, 'cut': 0.0})   # 쇼츠 화면이면 첫 카드부터
     hook[0] = None                                  # 문서를 옮기면 낚싯줄은 풀림
+    darkness.flashes.clear()
     target_x, target_y = camera.to_world(mouse_x, mouse_y)
     if body is None:
         body = make_body(*page.spawn())             # 새 판: 시작 몸 (이번 판의 크롤러 종류로)
@@ -744,6 +747,11 @@ def check_hits():
             return                                          # 한 번에 한 번만 맞음
 
 
+def is_dark():
+    # 지금 문서가 암흑 모드인지 (사이트 설정 darkness, crawl:// 페이지는 아님)
+    return site is not None and site.get('darkness') and not isinstance(page, CrawlPage)
+
+
 def update_autoplay():
     # 자동재생 카드: 뜨면 끌려갈 영상을 정해 카드에 쓰고, 카운트다운이 끝나면 그 영상으로 끌려감 (방문 수에는 안 셈)
     if cleared or lost or next_doc is not None or opening is not None:
@@ -1088,6 +1096,8 @@ def on_land(leg):
     if paused[0]:
         return                                        # 일시정지 중 걸음은 메뉴 고르기일 뿐 (먹기·발자국 없음)
     debug_view.note_landing(leg.foot_x, leg.foot_y)
+    if is_dark():
+        darkness.flash(leg.foot_x, leg.foot_y)        # 암흑: 디딘 자리가 잠깐 밝아짐
     # 발자국 = 지나간 길: 착지할 때 머리 자리를, 마지막 발자국에서 FOOTPRINT_GAP 이상 움직였으면 기록
     head = body.segs[0]
     last = footprints[-1] if footprints else None
@@ -1397,6 +1407,7 @@ def update():
         body.burden += config.BUF_SLOW / config.COMMENT_SLOW   # 버퍼링 원 안: 끈적하게 느려짐 (댓글 벌레와 같은 느려짐 식)
     update_autoplay()
     update_hook(game_framework.frame_time)            # 피싱 낚싯줄 (메일)
+    darkness.update(game_framework.frame_time)        # 착지 섬광이 줄어듦
     ingest.update(game_framework.frame_time, body)    # 날아가는 글자, 도착하면 꿀꺽·저장
     body.stored = len(ingest.stored)
     check_reverts()
@@ -1699,6 +1710,8 @@ def draw():
         color = config.ABILITY[kind][0]
         r = config.SPIKE_R * k if kind == 'spike' else config.MAG_R * (1 - k)
         draw_circle(x, y - camera.y, max(2, r), 2, color, (1 - k) * (1.0 if hit else 0.4))
+    if is_dark():
+        darkness.draw(camera, body, page)             # 암흑 모드: 발 주변만 보이고 나머지는 까맘 (HUD·알림은 그 위)
     if final_page:
         grinder.draw_over(camera)                     # 깔때기 벽·주둥이가 크롤러 위 + 흘러내리는 데이터 + 눈알
         grinder.draw_panel(play_time, final_time)
