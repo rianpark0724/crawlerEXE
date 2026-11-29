@@ -9,7 +9,8 @@ import pico2d.pico2d as p2d          # renderer(open_canvas 뒤에 생김)를 �
 from pico2d import load_image, load_font, Image, SDL_SetTextureColorMod
 import random
 from sdl2 import (SDL_Color, SDL_CreateTextureFromSurface, SDL_FreeSurface, SDL_CreateTexture, SDL_SetRenderTarget,
-                  SDL_RenderCopy, SDL_Rect, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET)
+                  SDL_RenderCopy, SDL_Rect, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
+                  SDL_SetTextureBlendMode, SDL_BLENDMODE_ADD, SDL_BLENDMODE_BLEND, SDL_GetRenderTarget)
 from sdl2.sdlttf import TTF_SizeUTF8, TTF_RenderUTF8_Blended, TTF_FontHeight
 
 import config
@@ -184,6 +185,71 @@ def begin_zoom():
         zoom_target = SDL_CreateTexture(p2d.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
                                         config.SCREEN_W, config.SCREEN_H)
     SDL_SetRenderTarget(p2d.renderer, zoom_target)
+
+
+def new_canvas():
+    # 화면 크기 그리기용 텍스처 하나 (보스 아레나 구멍 속 페이지를 미리 그려 둠)
+    tex = SDL_CreateTexture(p2d.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, config.SCREEN_W, config.SCREEN_H)
+    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND)
+    return tex
+
+
+def render_into(tex, fn):
+    # 텍스처 tex에 fn()이 그리는 것을 그린다 (그리던 곳은 그대로 돌려놓음 — 확대 텍스처에 그리는 중이어도 됨)
+    prev = SDL_GetRenderTarget(p2d.renderer)
+    SDL_SetRenderTarget(p2d.renderer, tex)
+    fn()
+    SDL_SetRenderTarget(p2d.renderer, prev)
+
+
+def draw_disc(tex, sx, sy, dx, dy, r, strip=2):
+    # 원 모양 창: 텍스처의 (sx, sy) 둘레를 반지름 r 원으로 잘라 화면 (dx, dy)에 그린다 (좌표는 pico2d 기준, y 위로).
+    # 원은 가로 띠(strip px)를 쌓아 만든다 — 띠마다 폭 = 2·√(r² − dy²)
+    H = config.SCREEN_H
+    y = -r
+    while y < r:
+        mid = y + strip / 2
+        half = math.sqrt(max(0.0, r * r - mid * mid))
+        if half >= 1:
+            src = SDL_Rect(int(sx - half), int(H - 1 - (sy + y + strip)), int(half * 2), strip)
+            dst = SDL_Rect(int(dx - half), int(H - 1 - (dy + y + strip)), int(half * 2), strip)
+            SDL_RenderCopy(p2d.renderer, tex, src, dst)
+        y += strip
+
+
+def blend_add(on):
+    # 빛 그리기: 켜면 이후 선·도형이 '더하기'로 섞인다 (겹칠수록 밝아짐 — 자연스러운 빛번짐). 다 그리면 꼭 끈다
+    SDL_SetTextureBlendMode(pixel.texture, SDL_BLENDMODE_ADD if on else SDL_BLENDMODE_BLEND)
+
+
+def view_rects(cx, cy, scale, ox=0.0, oy=0.0):
+    # 보스 카메라: 텍스처에서 가져올 사각형(src)과 화면에 놓을 사각형(dst) — 둘 다 (왼쪽, 위, 폭, 높이), SDL 기준(y 아래로)
+    #   scale ≥ 1 (당김): (cx, cy) 주변을 잘라 화면 가득. 흔들림은 잘라 올 자리를 옮김 (여백 안에서만)
+    #   scale < 1 (뒤로 빠짐): 텍스처 전체를 화면 가운데에 작게. 흔들림은 놓는 자리를 옮김 (바깥은 backdrop이 채움)
+    W, H = config.SCREEN_W, config.SCREEN_H
+    if scale >= 1:
+        w, h = W / scale, H / scale
+        left = max(0.0, min(W - w, cx - w / 2 - ox / scale))
+        top = max(0.0, min(H - h, (H - 1 - cy) - h / 2 + oy / scale))
+        return (left, top, w, h), (0, 0, W, H)
+    w, h = W * scale, H * scale
+    return (0, 0, W, H), ((W - w) / 2 + ox, (H - h) / 2 - oy, w, h)
+
+
+def view_to_texture(mx, my, cx, cy, scale, ox=0.0, oy=0.0):
+    # 화면에 보이는 점 (mx, my) → 카메라 전 화면 좌표 (마우스가 가리키는 곳을 카메라를 거꾸로 거쳐 구함)
+    (sl, st, sw, sh), (dl, dt, dw, dh) = view_rects(cx, cy, scale, ox, oy)
+    sy = config.SCREEN_H - 1 - my
+    return sl + (mx - dl) * sw / dw, config.SCREEN_H - 1 - (st + (sy - dt) * sh / dh)
+
+
+def end_view(cx, cy, scale, ox=0.0, oy=0.0, backdrop=None):
+    # 보스 카메라: 텍스처를 view_rects대로 화면에 옮긴다. 뒤로 빠졌으면(scale < 1) 먼저 backdrop(dst)이 바깥을 채움
+    SDL_SetRenderTarget(p2d.renderer, None)
+    src, dst = view_rects(cx, cy, scale, ox, oy)
+    if scale < 1 and backdrop is not None:
+        backdrop(dst, scale)
+    SDL_RenderCopy(p2d.renderer, zoom_target, SDL_Rect(*[int(v) for v in src]), SDL_Rect(*[int(v) for v in dst]))
 
 
 def end_zoom(cx, cy, scale, tear=0.0):

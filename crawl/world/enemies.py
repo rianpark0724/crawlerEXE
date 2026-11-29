@@ -287,12 +287,13 @@ from world.ads import AdSpawner          # 뉴스 사이트: 광고 팝업 (ads.
 from world.shop_enemies import Captcha, StarThrower, TimeDeal, Recommender, CartRush   # 쇼핑몰 사이트 적
 from world.video_enemies import AdBar, MiniPlayer, Autoplay, Buffering, DoubleTap, SubscribeButton   # 동영상 사이트 적
 from world.mail_enemies import SpamSwarm, AttachBomb   # 메일 사이트 적
+from world.boss import VaccineCore   # 보스 (거대 백신)
 
 KINDS = {'revert': RevertBot, 'comments': CommentNest, 'ads': AdSpawner,
          'captcha': Captcha, 'stars': StarThrower, 'deal': TimeDeal, 'recommend': Recommender, 'cart': CartRush,
          'adbar': AdBar, 'mini': MiniPlayer, 'autoplay': Autoplay, 'buffer': Buffering,
          'likes': DoubleTap, 'subscribe': SubscribeButton,
-         'spam': SpamSwarm, 'bomb': AttachBomb}
+         'spam': SpamSwarm, 'bomb': AttachBomb, 'core': VaccineCore}
 
 
 def place_enemies(page, counts):

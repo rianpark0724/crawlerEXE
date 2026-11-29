@@ -1,0 +1,22 @@
+{
+  "id": "core",
+  "name": "백신 코어",
+  "url": "/",
+  "layout": "core",
+  "pages_dir": "core",
+  "start": "antivirus.core",
+  "targets": [],
+  "min_pages": 1,
+  "min_hops": 0,
+  "page_quota": 0,
+  "par_time": 600,
+  "dark": true,
+  "safe_start": false,
+  "pages": {
+    "antivirus.core": {
+      "enemies": {
+        "core": 1
+      }
+    }
+  }
+}

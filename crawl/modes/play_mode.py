@@ -31,8 +31,9 @@ from world.shop_enemies import Captcha, Vaccine, StarThrower, StarShot, TimeDeal
 from world.video_enemies import AdBar, MiniPlayer, MiniWindow, Autoplay, Buffering, DoubleTap, SubscribeButton
 from world.mail_enemies import SpamSwarm, AttachBomb
 from world.darkness import Darkness
+from world.boss import VaccineCore, Shot
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
-from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom
+from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture
 from ui import debug_view
 import save
 
@@ -207,7 +208,7 @@ def show_page(new_page):
     feed.update({'k': 0, 't': 0.0, 'move': None, 'cut': 0.0})   # 쇼츠 화면이면 첫 카드부터
     hook[0] = None                                  # 문서를 옮기면 낚싯줄은 풀림
     darkness.flashes.clear()
-    target_x, target_y = camera.to_world(mouse_x, mouse_y)
+    target_x, target_y = mouse_world()
     if body is None:
         body = make_body(*page.spawn())             # 새 판: 시작 몸 (이번 판의 크롤러 종류로)
     else:
@@ -656,14 +657,14 @@ def handle_events():
                 if wiz is not None:
                     wizard_info()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_F2:
-            toggle_hazard(*camera.to_world(mouse_x, mouse_y))   # 시험용 위험 지점 만들기/지우기 (S08) — 누른 순간의 커서 자리
+            toggle_hazard(*mouse_world())   # 시험용 위험 지점 만들기/지우기 (S08) — 누른 순간의 커서 자리
         elif event.type == SDL_MOUSEMOTION:
             # 마우스 이벤트 y는 위가 0 → 아래가 0인 pico2d 좌표로 뒤집는다
             mouse_x = event.x
             mouse_y = config.SCREEN_H - 1 - event.y
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT and isinstance(body, TriBody):
             if not paused[0]:
-                body.order_dash(*camera.to_world(mouse_x, mouse_y))   # △ 좌클릭: 클릭 지점까지 직진 돌진
+                body.order_dash(*mouse_world())   # △ 좌클릭: 클릭 지점까지 직진 돌진
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT:
             left_down = True
         elif event.type == SDL_MOUSEBUTTONUP and event.button == SDL_BUTTON_LEFT:
@@ -700,6 +701,9 @@ def check_hits():
             dangers += [('circle', (h.x, h.y, config.LIKE_R), h) for h in e.popping()]   # 펑 하는 하트
         elif isinstance(e, SpamSwarm):
             dangers += [('circle', (x, y, r), t) for x, y, r, t in e.hits()]   # 쫓아오는 봉투 행렬
+        elif isinstance(e, VaccineCore):
+            dangers += [('circle', (x, y, r), s) for x, y, r, s in e.hits()]   # 격리 탄 · 빔 · 격리 구역
+            dangers += [('circle', (*v.tip(), config.VAC_TIP_R), v) for v in e.stabbing()]   # 소환한 백신 바늘
         elif isinstance(e, AttachBomb) and e.ring() is not None:
             dangers.append(('ring', e.ring(), e))     # 퍼지는 충격파 고리
         elif isinstance(e, SubscribeButton) and e.slamming():
@@ -737,8 +741,8 @@ def check_hits():
                 enemy.react(config.REVERT_HIT_PAUSE)        # 봇: 잘라 낸 뒤 한동안 멈춤
             if isinstance(enemy, ProtectedBlock):
                 body.knock(*enemy.push_dir(seg.x, seg.y))   # 보호된 문단: 바깥쪽으로 튕겨 나감
-            if isinstance(enemy, StarShot):
-                enemy.dead = True                           # 맞힌 별은 사라짐
+            if isinstance(enemy, (StarShot, Shot)):
+                enemy.dead = True                           # 맞힌 별·격리 탄은 사라짐
             if isinstance(enemy, MiniWindow):
                 enemy.hit(seg.x, seg.y, camera)             # 미니 플레이어: 크롤러 반대쪽으로 튕겨 나감
             if isinstance(enemy, Cart):
@@ -746,6 +750,22 @@ def check_hits():
             if isinstance(enemy, Vaccine):
                 enemy.hit()                                 # 찌른 백신은 멈칫
             return                                          # 한 번에 한 번만 맞음
+
+
+def mouse_world():
+    # 마우스가 가리키는 월드 좌표. 보스 아레나에선 화면이 확대·이동돼 있으니 카메라를 거꾸로 거쳐 구한다
+    boss = boss_here() if not lost else None
+    if boss is None:
+        return camera.to_world(mouse_x, mouse_y)
+    fx, fy, scale, ox, oy = boss.cam_view()
+    return camera.to_world(*view_to_texture(mouse_x, mouse_y, fx, fy - camera.y, scale, ox, oy))
+
+
+def boss_here():
+    # 지금 문서의 보스 코어 (아레나가 아니면 None)
+    if isinstance(page, CrawlPage):
+        return None
+    return next((e for e in page.enemies if isinstance(e, VaccineCore)), None)
 
 
 def is_dark():
@@ -777,7 +797,7 @@ def push_out_walls():
     r = body.seg_size(0) / 2
     walls = [e for e in page.enemies if isinstance(e, ProtectedBlock)]
     for e in page.enemies:
-        if isinstance(e, (AdSpawner, Recommender, AdBar)):
+        if isinstance(e, (AdSpawner, Recommender, AdBar, VaccineCore)):
             walls += e.walls()                        # 떨어진 광고·추천 상품 카드도 벽
     if installer is not None and not isinstance(page, CrawlPage):
         walls.append(installer)                       # NULL.EXE 설치 창도 벽
@@ -842,6 +862,11 @@ def spike(leg):
                     hit = True
         elif isinstance(e, SpamSwarm) and e.stun(x, y, config.SPIKE_R, config.SPIKE_STOP):
             hit = True                                # 스팸 행렬: 멈춤
+        elif isinstance(e, VaccineCore):
+            for v, life in e.vaccines:
+                if near(v.x, v.y):
+                    v.state, v.t = 'rest', config.VAC_REST - config.SPIKE_STOP   # 소환한 백신도 멈칫
+                    hit = True
         elif isinstance(e, SubscribeButton) and near(e.x, e.y):
             e.stun(config.SPIKE_STOP)                 # 구독 단추: 그 자리에 내려앉아 멈춤
             hit = True
@@ -1093,7 +1118,7 @@ def draw_hazards():
 
 def on_land(leg):
     # 발이 착지한 순간 한 번: 그 자리의 파란 링크를 먹는다 (몸통은 먹지 못함 — 발 착지만 판정)
-    global data_count, next_doc, cleared, clear_timer, clear_spot, shake
+    global data_count, next_doc, cleared, clear_timer, clear_spot, shake, hit_stop
     if paused[0]:
         return                                        # 일시정지 중 걸음은 메뉴 고르기일 뿐 (먹기·발자국 없음)
     debug_view.note_landing(leg.foot_x, leg.foot_y)
@@ -1140,6 +1165,17 @@ def on_land(leg):
         return
     if robot_check() is not None:
         return                                        # 로봇 확인 중: 링크를 먹을 수 없음 (판의 칸을 골라 풀어야 함)
+    boss = boss_here()
+    if boss is not None:
+        # 보스 아레나: 노란 과부하 링크를 밟으면 과부하, 구멍 속 파란 링크를 밟으면 먹음 (데이터)
+        if boss.step_gold(leg.foot_x, leg.foot_y):
+            hit_stop = config.HIT_STOP * 2
+            return
+        pieces = boss.eat_at(leg.foot_x, leg.foot_y)
+        if pieces:
+            data_count += 1
+            ingest.eat(pieces, leg.foot_x, leg.foot_y)
+        return
     if any(isinstance(e, Buffering) and e.inside(leg.foot_x, leg.foot_y) for e in page.enemies):
         return                                        # 버퍼링 중인 자리: 링크가 안 먹힘
     if leg.ability == 'spike':
@@ -1365,7 +1401,7 @@ def update():
         return
     if paused[0]:
         # 일시정지: 세상·몸은 멈추고, 빠져나온 네모 눈만 커서를 따라 뛰어 칸 위에 서서 고른다
-        target_x, target_y = camera.to_world(mouse_x, mouse_y)
+        target_x, target_y = mouse_world()
         pause_eye.update(game_framework.frame_time, target_x, target_y)
         update_charge(game_framework.frame_time)
         if next_doc is not None:
@@ -1377,7 +1413,7 @@ def update():
         return
     if wiz is not None and wiz['state'] != 'done':
         # 설치 마법사: 옛 몸은 흩어지고 눈만 남아 칸을 고른다. 미리보기 크롤러가 움직이고, 설치하면 몸이 차례로 만들어짐
-        target_x, target_y = camera.to_world(mouse_x, mouse_y)
+        target_x, target_y = mouse_world()
         update_wizard(game_framework.frame_time)
         update_charge(game_framework.frame_time)
         page.update(game_framework.frame_time)
@@ -1387,7 +1423,7 @@ def update():
             wizard_action(action, rect)
         return
     # 커서의 월드 좌표는 매 프레임 다시 계산한다 — 마우스를 가만히 둬도 카메라가 움직이면 가리키는 곳이 바뀐다
-    target_x, target_y = camera.to_world(mouse_x, mouse_y)
+    target_x, target_y = mouse_world()
     body.update(target_x, target_y, game_framework.frame_time, left_down)
     if not update_feed(game_framework.frame_time):   # 쇼츠 화면은 카메라가 카드 단위로 넘어감
         camera.update(body.segs[0].y, game_framework.frame_time)
@@ -1667,8 +1703,9 @@ def draw():
     # 화면 지우기·표시는 game_framework가 한다. 여기서는 그리기만.
     global death_spot
     zoom, tint = death_zoom()
-    if zoom > 1:
-        begin_zoom()                                  # 죽는 중: 페이지·크롤러를 텍스처에 그렸다가 확대해서 보여 줌
+    boss = boss_here() if zoom <= 1 else None
+    if zoom > 1 or boss is not None:
+        begin_zoom()                                  # 죽는 중·보스 아레나: 페이지·크롤러를 텍스처에 그렸다가 확대해서 보여 줌
     fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, config.COLOR_BG)   # 남색 배경
     # 화면 흔들림: 그리는 동안만 카메라를 위아래로 흔들고 HUD 전에 되돌린다 (갈수록 잦아듦)
     camera_y = camera.y
@@ -1745,6 +1782,11 @@ def draw():
         head = body.segs[0]
         hx, hy = camera.to_screen(head.x, head.y)
         death_spot = end_zoom(hx, hy + body.seg_h(0) * config.VIEW_TILT, zoom, tear_amount())   # 머리 중심 확대 (+티어링)
+    elif boss is not None:
+        fx, fy, scale, ox, oy = boss.cam_view()            # 보스 카메라: 코어와 크롤러 사이를 따라가며 살짝 확대 + 흔들림
+        end_view(fx, fy - camera.y, scale, ox, oy, boss.draw_backdrop)
+        boss.draw_glare()                             # 빔 순간 번쩍임
+        boss.draw_panel()                             # 보스 이름 + 보호 단계 (화면 아래에 고정, 흔들리지 않음)
     if opening is not None:
         draw_opening()
     if fade > 0:                          # 문서를 막 옮겼으면 배경색에서 밝아진다
@@ -1793,7 +1835,7 @@ def draw_tri_aim():
         tx, ty = body.dest
         a = 1.0
     else:
-        tx, ty = camera.to_world(mouse_x, mouse_y)
+        tx, ty = mouse_world()
         a = 0.45 if body.stun <= 0 and body.fold_t is None else 0.15     # 경직·접힘 중엔 흐리게 (지금은 못 감)
         d = math.hypot(tx - head.x, ty - head.y)
         for k in range(1, int(d / 14)):                                  # 점선

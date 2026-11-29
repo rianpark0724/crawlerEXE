@@ -15,8 +15,9 @@ from world.news_layout import NewsLayout
 from world.shop_layout import ShopLayout
 from world.video_layout import VideoLayout
 from world.mail_layout import MailLayout
+from world.boss import CoreLayout
 
-LAYOUTS = {'wiki': WikiLayout, 'news': NewsLayout, 'shop': ShopLayout, 'video': VideoLayout, 'mail': MailLayout}   # 사이트 JSON의 layout → 레이아웃 클래스
+LAYOUTS = {'wiki': WikiLayout, 'news': NewsLayout, 'shop': ShopLayout, 'video': VideoLayout, 'mail': MailLayout, 'core': CoreLayout}   # 사이트 JSON의 layout → 레이아웃 클래스
 
 
 # 사이트(스테이지) JSON에 없는 항목의 기본값 (PRD 11.2 스키마)
