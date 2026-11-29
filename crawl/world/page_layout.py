@@ -100,6 +100,7 @@ class PageLayout:
         self.nest_spot = None    # 댓글 둥지 자리 (x, y) — 댓글란이 있는 사이트(뉴스)만
         self.review_spots = []   # 낮은 별점(1–2점) 리뷰의 별 자리 (x, y) — 쇼핑몰 별점 투척
         self.reco_items = []     # 이 문서에 나온 상품 카드 {name, image} — 쇼핑몰 추천 상품
+        self.short_cards = []    # 쇼츠 카드 (x, y, w, h) 위에서부터 — 동영상 사이트 쇼츠 화면 (자동 넘김)
         self.link_count = 0      # 문단마다 링크 번호가 겹치지 않게 더해 주는 값
         self.float_bottom = None # 오른쪽에 떠 있는 상자(그림 틀 등)의 아래 y (그 위쪽 줄은 폭을 줄인다)
         self.float_w = 0

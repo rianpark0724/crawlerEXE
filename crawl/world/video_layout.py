@@ -9,6 +9,10 @@
 #   comments: [{user, time, text, likes}]  댓글 (text는 표기 글)
 #   up_next: [{title, channel, views, image, duration}]   오른쪽 추천 동영상 (title은 [[영상 제목]] 표기)
 #   shorts: [{title, image, views}]        추천 목록 중간의 쇼츠 선반 (세로 썸네일, title은 [[쇼츠]] 표기)
+#
+# 쇼츠 화면 (kind: shorts, S15-2) — 세로 카드가 위아래로 쌓인 피드. 화면에 카드 하나가 가운데, 재생 막대가 차면 다음 카드로
+#   cards: [{image, channel, title, tags, full, likes, comments}]
+#          title·tags는 표기 글 (해시태그에 [[링크]]·{{키워드 자리}} 가능), full은 '전체 동영상' 링크 표기 ([[시청 페이지|▶ 전체 동영상 보기]])
 import config
 from ui.draw import text_width
 from world.page_layout import PageLayout
@@ -24,8 +28,9 @@ CHIPS = ['전체', '관련 콘텐츠', '이 채널', '최근 업로드', '감상
 VIDEO_DEFAULTS = {
     'kind': 'watch', 'duration': '10:00', 'played': 0.3, 'tags': '', 'channel': 'W·E·B 채널',
     'subs': '구독자 1.2만명', 'views': '조회수 3.4만회', 'date': '2일 전', 'likes': '1.1천',
-    'description': [], 'comments': [], 'up_next': [], 'shorts': [],
+    'description': [], 'comments': [], 'up_next': [], 'shorts': [], 'cards': [],
 }
+CAPTION_H = 150              # 쇼츠 카드 아래쪽 글 상자 높이 (채널·제목·해시태그·전체 동영상)
 PLAYER_W = 820               # 플레이어 폭 (16:9)
 PLAYER_H = PLAYER_W * 9 // 16
 SIDE_X = 24 + PLAYER_W + 28  # 오른쪽 추천 목록 시작 x
@@ -49,6 +54,8 @@ class VideoLayout(PageLayout):
         top = self.height
         self.fill(0, 0, config.SCREEN_W, top, BG)
         y = self.header(top)
+        if doc['kind'] == 'shorts':
+            return self.shorts_page(doc, top)
         main = self.watch_main(doc, y - 24)
         side = self.sidebar(doc, y - 24)
         y = self.exit_box(min(main, side) - 10)
@@ -239,6 +246,55 @@ class VideoLayout(PageLayout):
             lowest = min(lowest, cy - 20)
         self.line(x, lowest - 10, x + w, lowest - 10, 1, RULE)
         return lowest - 26
+
+
+    # ── 쇼츠 화면 ──
+    def shorts_page(self, doc, top):
+        # 카드를 SHORT_H + SHORT_GAP 간격으로 쌓는다. 카드 k가 화면 가운데에 오도록 위·아래 여백 = (보이는 창 − 카드) / 2
+        view_h = config.SCREEN_H - config.HUD_BAR_H
+        pad = (view_h - config.SHORT_H) / 2
+        w, h = config.SHORT_W, config.SHORT_H
+        x = (config.SCREEN_W - w) / 2
+        y = top - pad
+        for i, card in enumerate(doc['cards']):
+            self.short_card(card, x, y - h, w, h, i, len(doc['cards']))
+            self.short_cards.append((x, y - h, w, h))
+            y -= h + config.SHORT_GAP
+        bottom = y + config.SHORT_GAP
+        self.exit_box(bottom + 1)
+        return bottom - (pad - config.PAGE_BOTTOM_PAD)     # 마지막 카드도 화면 가운데에 올 수 있게
+
+    def short_card(self, card, x, y, w, h, i, n):
+        # 세로 영상(그림) + 아래 글 상자(@채널 · 구독 / 제목 / 해시태그 / ▶ 전체 동영상) + 오른쪽 단추 줄 + 맨 오른쪽 위·아래 화살표
+        self.fill(x, y, w, h, BLACK)
+        self.image(x, y, w, h, card['image'])
+        self.fill(x, y, w, CAPTION_H, (10, 10, 10))
+        cx, cw = x + 12, w - 24
+        cy = y + CAPTION_H - 8
+        self.fill(cx, cy - 22, 22, 22, AVATARS[i % len(AVATARS)])
+        nw = self.text_mid(cx + 30, cy - 11, '@' + card.get('channel', 'web'), 13, 'bold', WHITE)
+        self.fill(cx + 40 + nw, cy - 22, 44, 22, WHITE)
+        self.text_mid(cx + 48 + nw, cy - 11, '구독', 12, 'bold', BLACK)
+        cy = self.paragraph(card['title'], cx, cy - 30, cw, 14, WHITE, 20)
+        if card.get('tags'):
+            cy = self.paragraph(card['tags'], cx, cy - 2, cw, 13, self.LINK, 19)
+        if card.get('full'):
+            self.paragraph(card['full'], cx, cy - 4, cw, 13, WHITE, 19)
+        bx = x + w + 18                                       # 오른쪽 단추 줄: 좋아요 · 싫어요 · 댓글 · 공유 · 리믹스
+        by = y + 8
+        for label, count in reversed([('좋아요', card.get('likes', '1.2만')), ('댓글', card.get('comments', '320')),
+                                      ('공유', '공유'), ('리믹스', '리믹스')]):
+            self.fill(bx, by + 20, 44, 44, BG2)
+            self.text_mid(bx + (44 - text_width(label[:1], 14, 'bold')) / 2, by + 42, label[:1], 14, 'bold', WHITE)
+            self.text_mid(bx + (44 - text_width(count, 11)) / 2, by + 8, count, 11, 'ui', WHITE)
+            by += 76
+        ax = config.SCREEN_W - 80                             # 이전·다음 화살표 (꾸밈)
+        mid = y + h / 2
+        for k, d in enumerate((1, -1)):
+            ay = mid + d * 34
+            self.fill(ax, ay - 24, 48, 48, BG2)
+            self.line(ax + 14, ay - d * 6, ax + 24, ay + d * 6, 2, WHITE if (i > 0 if d > 0 else i < n - 1) else RULE)
+            self.line(ax + 24, ay + d * 6, ax + 34, ay - d * 6, 2, WHITE if (i > 0 if d > 0 else i < n - 1) else RULE)
 
 
 AVATARS = [(200, 90, 60), (60, 150, 110), (90, 110, 200), (170, 120, 50), (150, 70, 160), (70, 140, 170)]

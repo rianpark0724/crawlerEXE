@@ -70,6 +70,7 @@ stage_order = config.STAGE_ORDER   # 이번 판의 사이트 순서 (데모 판�
 wiz_seen = [False]            # 설치 마법사 준비 창(로딩)은 처음 한 번만
 wiz = None                    # 크롤러 설치 마법사 상태 (crawl://install에 있는 동안) — 아래 open_install
 crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 / 'tri' 삼각형 / 'orb' 원형) — python main.py tri
+feed = {'k': 0, 't': 0.0, 'move': None, 'from': 0.0, 'cut': 0.0}   # 쇼츠 화면: 지금 카드 · 재생 시간 · 넘어가는 중(지난 시간) · 다리 잘림 간격
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -197,6 +198,7 @@ def show_page(new_page):
     footprints = []                                 # 발자국은 문서마다 새로
     page = new_page
     camera = Camera(page.height)                    # 페이지 맨 위에서 시작
+    feed.update({'k': 0, 't': 0.0, 'move': None, 'cut': 0.0})   # 쇼츠 화면이면 첫 카드부터
     target_x, target_y = camera.to_world(mouse_x, mouse_y)
     if body is None:
         body = make_body(*page.spawn())             # 새 판: 시작 몸 (이번 판의 크롤러 종류로)
@@ -1157,7 +1159,8 @@ def update():
     # 커서의 월드 좌표는 매 프레임 다시 계산한다 — 마우스를 가만히 둬도 카메라가 움직이면 가리키는 곳이 바뀐다
     target_x, target_y = camera.to_world(mouse_x, mouse_y)
     body.update(target_x, target_y, game_framework.frame_time, left_down)
-    camera.update(body.segs[0].y, game_framework.frame_time)
+    if not update_feed(game_framework.frame_time):   # 쇼츠 화면은 카메라가 카드 단위로 넘어감
+        camera.update(body.segs[0].y, game_framework.frame_time)
     page.update(game_framework.frame_time)
     for enemy in page.enemies:
         if enemy.active(camera):                      # 화면 ± ENEMY_ACTIVE_PAD 안의 적만 움직임
@@ -1208,6 +1211,77 @@ def update():
             start_opening(('complete',), clear_spot, config.COLOR_GOLD)
             clear_timer = 0.0
     check_lost()
+
+
+def feed_cam(k):
+    # 쇼츠 카드 k가 보이는 창 가운데에 오는 카메라 위치
+    x, y, w, h = page.short_cards[k]
+    view_h = config.SCREEN_H - config.HUD_BAR_H
+    return max(0, min(camera.max_y, y + h / 2 - view_h / 2))
+
+
+def update_feed(dt):
+    # 쇼츠 화면 (S15-2): 카드마다 SHORT_PLAY초 재생 → SHORT_SWIPE초 동안 다음 카드로 넘어감.
+    # 크롤러는 페이지 위에 서 있으므로 같이 올라가고, 내려오는 화면 위쪽 가장자리가 몸을 밀어내며 그 위로 나간 다리는 잘린다.
+    # 쇼츠 화면이 아니면 False (보통 카메라)
+    if isinstance(page, CrawlPage) or not page.short_cards:
+        return False
+    last = len(page.short_cards) - 1
+    if feed['move'] is None:
+        if feed['k'] < last and not cleared and not lost:
+            feed['t'] += dt
+            if feed['t'] >= config.SHORT_PLAY:
+                feed['move'], feed['from'] = 0.0, camera.y
+        camera.y = feed_cam(feed['k'])
+        return True
+    feed['move'] += dt
+    u = min(1.0, feed['move'] / config.SHORT_SWIPE)
+    e = u * u * (3 - 2 * u)                             # 천천히 시작 → 빠르게 → 천천히 멈춤 (smoothstep)
+    camera.y = feed['from'] + (feed_cam(feed['k'] + 1) - feed['from']) * e
+    squeeze_top(dt)
+    if u >= 1:
+        feed.update({'k': feed['k'] + 1, 't': 0.0, 'move': None})
+    return True
+
+
+def squeeze_top(dt):
+    # 넘어가는 동안: 화면 위쪽 가장자리(월드 y)보다 위의 마디는 가장자리 아래로 밀고, 가장자리 위로 나간 발은 그 다리째 잘림
+    global shake
+    top = camera.y + config.SCREEN_H - config.HUD_BAR_H
+    feed['cut'] = max(0.0, feed['cut'] - dt)
+    for i, seg in enumerate(body.segs):
+        r = body.seg_size(i) / 2
+        if seg.y + r > top:
+            seg.y = top - r
+        if body.invincible(i) or feed['cut'] > 0:
+            continue                                  # WAVE·FOLD·BALL 무적이면 안 잘림
+        for leg in seg.legs:
+            if leg.foot_y > top:
+                body.cut_leg(leg, leg.foot_x, top + 40)   # 위쪽에서 눌려 아래로 튕겨 나감
+                feed['cut'] = config.SHORT_CUT_GAP
+                shake = config.SHAKE_TIME * 0.5
+                break
+
+
+def draw_feed():
+    # 쇼츠 화면: 지금 카드 아래쪽 재생 막대 (넘어가기 SHORT_WARN초 전부터 빨갛게 깜빡이고 화면 위쪽 가장자리에 경고 띠)
+    if isinstance(page, CrawlPage) or not page.short_cards:
+        return
+    x, y, w, h = page.short_cards[feed['k']]
+    last = feed['k'] >= len(page.short_cards) - 1
+    k = 1.0 if feed['move'] is not None else min(1.0, feed['t'] / config.SHORT_PLAY)
+    by = y - camera.y
+    fill_rect(x, by, w, 4, (90, 90, 90))
+    fill_rect(x, by, w * (0.0 if last else k), 4, config.SHORT_BAR_COLOR)
+    left = config.SHORT_PLAY - feed['t']
+    if feed['move'] is not None or (not last and left < config.SHORT_WARN and not cleared):
+        blink = 0.5 + 0.5 * math.sin(play_time * 18)
+        top = config.SCREEN_H - config.HUD_BAR_H
+        a = 0.55 if feed['move'] is not None else 0.25 + 0.3 * blink
+        fill_rect(0, top - 10, config.SCREEN_W, 10, config.COLOR_RED, a)   # 내려올 가장자리
+        for i in range(0, config.SCREEN_W, 40):        # 톱니 (밀어내는 칼날 느낌)
+            draw_line(i, top - 10, i + 20, top - 22, 2, config.COLOR_RED, a)
+            draw_line(i + 20, top - 22, i + 40, top - 10, 2, config.COLOR_RED, a)
 
 
 def check_lost():
@@ -1373,6 +1447,7 @@ def draw():
     else:
         page.draw(camera)
         draw_chew_spots()                             # 먹은 링크 껍데기 = 다음 문서로 가는 구멍 자리
+        draw_feed()                                   # 쇼츠: 재생 막대 · 넘어가기 경고
         if arrive_hole[0] > 0:                        # 새 문서 맨 위의 도착 구멍이 메워지는 중
             sx, sy = camera.to_screen(*page.spawn())
             draw_hole(sx, sy, config.CHEW_HOLE_R * 1.6 * arrive_hole[0] / config.ARRIVE_HOLE_TIME, play_time, 7)
