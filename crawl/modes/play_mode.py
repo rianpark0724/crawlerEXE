@@ -6,7 +6,7 @@ import math
 import random
 
 from pico2d import get_events
-from sdl2 import (SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F12, SDL_MOUSEMOTION,
+from sdl2 import (SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F12, SDLK_m, SDL_MOUSEMOTION,
                   SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT)
 
 import config
@@ -36,6 +36,7 @@ from ui.hud import draw_scrollbar, draw_bar, goal_spot
 from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture, blend_add
 from ui import debug_view
 import save
+import sound
 
 mouse_x, mouse_y = 0.0, 0.0   # 커서 위치 (화면 좌표, y 위로 증가) — 커서 그리기용
 target_x, target_y = 0.0, 0.0 # 커서 위치 (월드 좌표) — 크롤러 목표
@@ -78,6 +79,7 @@ feed = {'k': 0, 't': 0.0, 'move': None, 'from': 0.0, 'cut': 0.0}   # 쇼츠 화�
 hook = [None]                 # 피싱 낚싯줄 {줄 끝 화면 좌표·속도·목적지, 't', 'drain'} (메일) — 걸려 있지 않으면 None
 site_unlocks = []             # 방금 넘긴 사이트로 새로 해금된 크롤러 (전송 창·최종 화면에 표시)
 darkness = Darkness()         # 암흑 모드 (사이트 설정 darkness) — 발 주변 빛·착지 섬광
+music = [None]                # 지금 켜 둔 배경음 층 (바뀔 때만 sound.set_layers)
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -128,6 +130,7 @@ def init(start='home', kind=None):
         open_home()
     else:
         enter_site(start)
+    music[0] = None                                 # 배경음: 다음 프레임에 지금 장소의 층으로
 
 
 def reset_site(site_id):
@@ -656,6 +659,8 @@ def handle_events():
             game_framework.quit()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
             toggle_pause()                             # 일시정지 (종료는 홈의 '종료' 칸 또는 창 닫기)
+        elif event.type == SDL_KEYDOWN and event.key == SDLK_m:
+            sound.toggle_mute()                       # M: 소리 켜기·끄기
         elif event.type == SDL_KEYDOWN and event.key == SDLK_F1:
             debug_view.toggle()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_F12:
@@ -799,6 +804,41 @@ def update_boss_flow():
     elif boss.defeat_done():
         boss.dying = None
         start_opening(('complete',), (boss.x - 40, boss.y - 40, 80, 80), config.COLOR_GOLD)
+
+
+def music_now():
+    # 지금 켤 배경음 층과 바뀌는 시간 → (층 목록, 초, 크기 배율)
+    if isinstance(page, CrawlPage):
+        if page.style == 'transfer':
+            if page.info.get('hijack') and page.time >= page.hijack_stop():
+                return [], 0.12, 1.0                   # 가로채기: 전송이 멈추는 순간 음악이 툭 끊김
+            return config.BGM_SITES.get(site['id'], ['pad']) if site else ['pad'], None, config.BGM_TRANSFER_DUCK
+        return config.BGM_SITES['final' if page.title == 'final' else 'home'], None, 1.0
+    boss = boss_here()
+    if site and site['id'] == 'core':
+        if boss is None:
+            return config.BGM_DARK, None, 1.0          # 어두운 추격 페이지
+        if boss.dying is not None or boss.defeated and boss.overload is None:
+            return ['pad'], 4.0, 1.0                   # 격파: 천천히 pad만
+        if boss.intro is not None and boss.intro < config.INTRO_NAME:
+            return config.BGM_DARK, None, 1.0          # 등장 어둠
+        if boss.escape is not None or boss.hidden:
+            return config.BGM_DARK, config.BGM_DROP, 1.0   # 도망: 가라앉음
+        n = boss.phase
+        if boss.overload is not None and boss.overload['done'] and not boss.defeated:
+            n -= 1                                     # 과부하 직후(페이즈는 이미 올랐음): 도망·복귀 전까지 이전 파트 유지
+        part = config.BGM_BOSS[min(n, len(config.BGM_BOSS)) - 1]
+        return part, config.BGM_BURST, 1.0              # 이름·복귀 순간 '확'
+    return config.BGM_SITES.get(site['id'] if site else 'home', ['pad']), None, 1.0
+
+
+def update_music():
+    layers, fade, duck = music_now()
+    key = (tuple(layers), duck)
+    if music[0] != key:
+        music[0] = key
+        sound.set_layers(layers, fade)
+        sound.duck(duck)
 
 
 def boss_here():
@@ -1410,6 +1450,8 @@ def go_to(title, back):
 
 def update():
     global target_x, target_y, next_doc, play_time, fade, opening, messages, clear_timer, hit_stop, shake, data_flash
+    update_music()                                    # 장소·보스 상태에 맞는 배경음 층
+    sound.update(game_framework.frame_time)          # 배경음 층 크기를 천천히 옮김 (멈칫·창 열림 중에도)
     shake = max(0.0, shake - game_framework.frame_time)
     fade = max(0.0, fade - game_framework.frame_time)   # 새 페이지 밝아짐 (설치 마법사처럼 일찍 끝나는 경우에도)
     data_flash = max(0.0, data_flash - game_framework.frame_time)

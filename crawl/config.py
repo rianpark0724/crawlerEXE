@@ -684,6 +684,33 @@ EYE_SHOTS = 5             # 부채꼴 탄 수
 EYE_FAN = 0.22            # 탄 사이 각도 (라디안)
 BOSS_PHASES = 3           # 과부하 3번 = 격파
 SHOT_R = 8                # 격리 탄 반지름 (px)
+SOUND_CHANNELS = 32       # 소리 채널 수 (배경음 층 + 동시에 나는 효과음)
+BGM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'sounds', 'bgm')   # 배경음 층 .wav (tools/make_music.py가 만듦)
+SFX_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'sounds', 'sfx')   # 효과음 .wav (tools/make_sfx.py가 만듦)
+BGM_LAYERS = ['pad', 'bass', 'arp', 'drums', 'lead', 'counter', 'glitch', 'dark', 'boss', 'boss_lead', 'boss_drive']   # 배경음 층 (같은 키·템포·길이 — 한꺼번에 재생)
+BGM_LEVEL = {'pad': 0.55, 'bass': 0.6, 'arp': 0.35, 'drums': 0.55, 'lead': 0.45, 'counter': 0.35, 'glitch': 0.3,
+             'dark': 0.7, 'boss': 0.6, 'boss_lead': 0.5, 'boss_drive': 0.45}            # 층마다 소리 크기 (0~1) — 섞였을 때 어울리게
+BGM_VOLUME = 0.8          # 배경음 전체 크기
+BGM_START = ['pad']       # 게임을 켰을 때 층
+BGM_SITES = {             # 장소마다 켤 층 — 사이트 순서대로 하나씩 쌓임 (같은 키·템포라 자연스럽게 이어짐)
+    'home': ['pad'],
+    'wiki': ['pad', 'bass', 'arp'],
+    'news': ['pad', 'bass', 'arp', 'drums'],
+    'shop': ['pad', 'bass', 'arp', 'drums', 'lead'],
+    'video': ['pad', 'bass', 'arp', 'drums', 'lead', 'counter'],
+    'mail': ['pad', 'bass', 'arp', 'drums', 'lead', 'counter', 'glitch'],
+    '404': ['dark'],
+    'final': ['pad'],
+}
+BGM_BOSS = [['pad', 'bass', 'drums', 'counter', 'boss'],                              # 보스 파트 1
+            ['pad', 'bass', 'drums', 'counter', 'boss', 'boss_lead'],                 # 파트 2 (첫 추격에서 돌아오면)
+            ['pad', 'bass', 'arp', 'drums', 'counter', 'boss', 'boss_lead', 'boss_drive']]   # 파트 3
+BGM_DARK = ['dark']       # 보스 등장 어둠 · 도망 · 추격 페이지
+BGM_BURST = 0.08          # 어둠에서 돌아오는 순간·이름이 찍히는 순간 층이 들어오는 시간 (초) — '확'
+BGM_DROP = 0.7            # 도망칠 때 어둠으로 가라앉는 시간 (초)
+BGM_TRANSFER_DUCK = 0.55  # 전송 창에서 배경음 크기 (직전 사이트 음악을 낮춤)
+BGM_FADE = 2.0            # 층이 켜지고 꺼지는 시간 (초)
+SFX_VOLUME = 0.8          # 효과음 전체 크기
 SHORT_H = 450             # 쇼츠 카드 높이 (px, 9:16) — 화면에 카드 하나가 가운데
 SHORT_W = SHORT_H * 9 // 16
 SHORT_GAP = 24            # 카드 사이 틈 (px). 한 번 넘길 때 SHORT_H + SHORT_GAP만큼 → 화면 아래쪽 (보이는 창 − 넘김) px만 안전
