@@ -8,3 +8,5 @@ data/save.json
 .idea/
 Thumbs.db
 desktop.ini
+build/
+dist/

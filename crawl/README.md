@@ -17,6 +17,13 @@ python main.py
 - `python main.py demo` — 1분짜리 짧은 경로 (시연용)
 - `python main.py news tri` — 개발용: 사이트(`wiki` `news` `shop` `video` `mail` `404` `core`)부터, 크롤러(`box` `tri` `orb`)로
 
+### exe 빌드 (Windows)
+```
+pip install pyinstaller
+python tools/build_exe.py
+```
+`dist/CRAWL/CRAWL.exe`(같은 폴더의 `_internal`과 함께)와 묶음 `dist/CRAWL.zip`이 생긴다. 파이썬 없이 zip을 풀고 `CRAWL.exe`를 실행하면 되고, 저장은 exe 옆 `save.json`에 된다. 글꼴은 Windows의 맑은 고딕을 쓴다.
+
 ## 조작
 모든 상호작용은 크롤러로 한다 — 메뉴도 버튼 대신 **글자를 밟아 먹고 갉아서** 고른다.
 

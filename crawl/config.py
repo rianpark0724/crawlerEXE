@@ -1,6 +1,7 @@
 # 모든 수치 상수 — PRD의 '초기값'은 전부 여기에 둔다.
 # 길이 px · 시간 초 · 각도 라디안 · 색 (R, G, B) 0–255
 import os
+import sys
 
 # ── 화면 ──────────────────────────────
 SCREEN_W = 1280
@@ -831,4 +832,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))     # crawl/ 폴더 (어�
 IMAGE_DIR = os.path.join(BASE_DIR, 'assets', 'images')
 PAGE_DIR = os.path.join(BASE_DIR, 'data', 'pages')       # 페이지 문서(글) JSON
 STAGE_DIR = os.path.join(BASE_DIR, 'data', 'stages')     # 스테이지 배치 JSON (PRD 11.2)
+FROZEN = getattr(sys, 'frozen', False)                    # exe로 빌드해 실행 중인지 (PyInstaller — tools/build_exe.py)
 SAVE_PATH = os.path.join(BASE_DIR, 'data', 'save.json')  # 저장 (최고 점수·해금·마지막 크롤러) — git 제외
+if FROZEN:
+    SAVE_PATH = os.path.join(os.path.dirname(sys.executable), 'save.json')   # exe: 실행 파일 옆에 (그림·소리는 exe 안쪽 폴더에서 읽음)
