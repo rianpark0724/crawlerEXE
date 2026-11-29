@@ -80,6 +80,7 @@ hook = [None]                 # 피싱 낚싯줄 {줄 끝 화면 좌표·속도�
 site_unlocks = []             # 방금 넘긴 사이트로 새로 해금된 크롤러 (전송 창·최종 화면에 표시)
 darkness = Darkness()         # 암흑 모드 (사이트 설정 darkness) — 발 주변 빛·착지 섬광
 music = [None]                # 지금 켜 둔 배경음 층 (바뀔 때만 sound.set_layers)
+run_log = []                  # 이번 판 사이트별 기록 [{name, time, par, data, legs}] — 깔때기 영수증·등급
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -131,6 +132,7 @@ def init(start='home', kind=None):
     else:
         enter_site(start)
     music[0] = None                                 # 배경음: 다음 프레임에 지금 장소의 층으로
+    run_log.clear()                                 # 새 판: 사이트별 기록 비움
 
 
 def reset_site(site_id):
@@ -155,7 +157,8 @@ def enter_site(site_id):
     reset_site(site_id)
     goal = pick_goal(site)                          # 시작에서 min_hops단계 이상 떨어진 후보 중 하나
     goal_reveal[0] = 0.0 if goal['page'] else None  # 목표가 가운데 크게 떴다가 띠로 (S10-7c)
-    checkpoint = {'body': copy.deepcopy(body), 'data': data_count, 'stored': list(ingest.stored)}
+    checkpoint = {'body': copy.deepcopy(body), 'data': data_count, 'stored': list(ingest.stored),
+                  'legs': len(body.all_legs()) if body is not None else None}   # 다리 수 (새 판 첫 사이트는 몸이 아직 없음)
     open_doc(site['start'])                         # 시작 문서 맨 위에서 출발
 
 
@@ -189,8 +192,9 @@ def open_home():
              ('마우스 이동 · 좌클릭 질주 · 우클릭 WAVE 돌진 · 발로 링크를 밟아 먹기', 13, config.HUD_LABEL, False)]
     best = save.data['best']
     if best:
-        lines.append(('최고 기록 %s점 · %s · %d:%02d' % ('{:,}'.format(best['score']), config.KIND_INFO[best['kind']]['name'],
-                                                    best['time'] // 60, best['time'] % 60), 14, config.COLOR_GOLD, False))
+        lines.append(('최고 기록 %s점 · %s등급 · %s · %d:%02d' % ('{:,}'.format(best['score']), best.get('grade', '-'),
+                                                         config.KIND_INFO[best['kind']]['name'], best['time'] // 60, best['time'] % 60),
+                      14, config.COLOR_GOLD, False))
     slots = [{'label': '크롤링 시작', 'key': 'start', 'action': ('start',), 'enabled': True},
              {'label': '크롤러 설치', 'key': 'install', 'action': ('install',), 'enabled': True},
              {'label': '종료', 'key': 'quit', 'action': ('quit',), 'enabled': True}]
@@ -284,7 +288,7 @@ def open_final():
     # 짓눌리며 빨려 들어가고 데이터가 주둥이로 주르륵 흘러나온다. 다 짜내야 시간이 멈추고 최종 점수. 그 뒤 새 크롤러가 나와 칸을 밟음
     global grinder, final_time
     par_total = sum(load_site(s)['par_time'] for s in stage_order)
-    grinder = Grinder(data_count, par_total)
+    grinder = Grinder(data_count, par_total, run_log, any(r['id'] == 'core' for r in run_log), len(stage_order))
     final_time = None
     final = CrawlPage('final', [('ALL SITES CRAWLED', 34, config.COLOR_GOLD, True)], [])
     final.slot_y = config.FINAL_SLOT_Y                # 칸은 깔때기 위에 (다 짜낸 뒤 생김)
@@ -298,6 +302,8 @@ def update_purge(dt):
     if isinstance(page, CrawlPage) or cleared or lost:
         return
     site_time += dt
+    if site.get('no_purge'):
+        return                                        # 보스 사이트: 완전 백신 없음 (시간은 기록용으로만 셈)
     head = body.segs[0]
     if purge is None and installer is None and site_time >= site['par_time'] - config.PURGE_INSTALL:
         installer = Installer(camera)
@@ -327,10 +333,14 @@ def update_final():
     if grinder.state == 'done' and final_time is None:
         final_time = play_time                        # 다 짜냄: 여기서 시간이 멈춤
         respawn_t = config.EYE_POP_DELAY
-        total = grinder.score_data() + grinder.score_legs() + grinder.time_bonus(final_time)
+        total = grinder.total(final_time)
+        grade = grinder.grade(final_time)[0]
+        sound.play('clear')                           # 최종 점수·등급 쾅
         if not save.dev_unlock[0]:
-            grinder.best, new = save.record_run(crawler_kind, total, final_time)   # 최고 기록·해금 저장
+            grinder.best, new = save.record_run(crawler_kind, total, final_time, grade)   # 최고 기록·등급·해금 저장
             grinder.unlocks = list(site_unlocks) + new                # 마지막 사이트(메일)를 넘겨 해금된 것도 함께
+    if final_time is not None:
+        grinder.stamp_t += game_framework.frame_time   # 등급 도장 연출
     if final_time is not None and respawn_t > 0:
         respawn_t -= game_framework.frame_time
         if respawn_t <= 0:
@@ -400,6 +410,7 @@ def wizard_info():
     segs = 1 if kind == 'orb' else config.BOX_START_SEGS
     page.info = {'kind': kind, 'sel': wiz['sel'], 'state': st, 'locked': kind_locked(kind) and st == 'select',
                  'locked_kinds': [k for k in config.CRAWLER_KINDS if kind_locked(k)], 'unlock': save.unlock_text(kind),
+                 'kind_best': dict(save.data.get('kind_best', {})),
                  'progress': prog, 'status': status, 'log': wiz['log'], 'dev': save.dev_unlock[0],
                  'load': min(1.0, wiz['t'] / config.WIZ_LOAD), 'open': min(1.0, wiz['t'] / config.WIZ_OPEN),
                  'parts': '마디 %d · 다리 %d · 눈 1' % (segs, legs)}
@@ -1440,6 +1451,10 @@ def do_action(action):
         arrive_hole[0] = config.ARRIVE_HOLE_TIME
     elif action[0] == 'complete':
         site_unlocks[:] = save.clear_site(site['id'])  # 쇼핑몰 → △, 메일 → ○ (판 중간에도 바로 해금)
+        legs_now = len(body.all_legs())
+        run_log.append({'name': site['name'], 'id': site['id'], 'time': site_time, 'par': site['par_time'],
+                        'data': data_count - checkpoint['data'],
+                        'legs': max(0, checkpoint['legs'] - legs_now) if checkpoint['legs'] is not None else 0})
         if is_last_site():
             open_final()                              # 마지막 사이트: 크롤러를 깔때기에 넣어 데이터를 짜내고 최종 점수
         else:

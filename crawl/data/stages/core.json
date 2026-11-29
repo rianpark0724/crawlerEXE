@@ -9,7 +9,7 @@
   "min_pages": 1,
   "min_hops": 0,
   "page_quota": 0,
-  "par_time": 600,
+  "par_time": 240,
   "dark": true,
   "safe_start": false,
   "pages": {
@@ -46,5 +46,6 @@
     "격리된 경로 · 접근 거부": {}
   },
   "boss_goal": "거대 백신 격파",
-  "hijack": true
+  "hijack": true,
+  "no_purge": true
 }

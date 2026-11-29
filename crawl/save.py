@@ -10,6 +10,7 @@ DEFAULT = {
     'unlocked': ['box'],          # 해금된 크롤러
     'kind': 'box',                # 마지막으로 설치한 크롤러 (다음에 켜면 이걸로)
     'runs': {},                   # 크롤러별로 한 판을 끝낸 횟수 {kind: n}
+    'kind_best': {},              # 크롤러별 최고 기록 {kind: {score, grade, time}} — 설치 마법사 목록에 보임
 }
 data = dict(DEFAULT)
 dev_unlock = [False]              # F12 임시 전체 해금 (저장 안 함)
@@ -67,12 +68,15 @@ def clear_site(site_id):
     return new
 
 
-def record_run(kind, score, time):
-    # 한 판을 끝냄: 최고 기록 갱신, 해금 조건 확인 → (최고 기록인지, 새로 해금된 크롤러들)
+def record_run(kind, score, time, grade='C'):
+    # 한 판을 끝냄: 최고 기록·크롤러별 최고 갱신, 해금 조건 확인 → (최고 기록인지, 새로 해금된 크롤러들)
     data['runs'][kind] = data['runs'].get(kind, 0) + 1
     best = data['best'] is None or score > data['best']['score']
     if best:
-        data['best'] = {'score': score, 'kind': kind, 'time': round(time, 1)}
+        data['best'] = {'score': score, 'kind': kind, 'time': round(time, 1), 'grade': grade}
+    mine = data['kind_best'].get(kind)
+    if mine is None or score > mine['score']:
+        data['kind_best'][kind] = {'score': score, 'grade': grade, 'time': round(time, 1)}
     new = []
     for k, rule in config.UNLOCK.items():
         if k in data['unlocked']:

@@ -191,6 +191,11 @@ class Wizard:
             draw_static_text(x + 38, y + h / 2 - 9, name, 15, C['sub'] if locked else C['text'], 1.0, 'bold')
             if locked:
                 draw_static_text(x + w - 46, y + h / 2 - 8, '잠김', 12, C['btn_off'], 1.0, 'bold')
+            else:
+                kb = info.get('kind_best', {}).get(kind)       # 이 크롤러의 최고 기록 (점수·등급)
+                if kb:
+                    t = '최고 %s점 %s' % ('{:,}'.format(kb['score']), kb['grade'])
+                    draw_static_text(x + w - 12 - text_width(t, 12, 'bold'), y + h / 2 - 8, t, 12, C['sub'], 1.0, 'bold')
         kind = config.KIND_INFO[info['kind']]                               # 아래: 고른 크롤러 설명
         x, y, w, h = self.row_rect(len(config.CRAWLER_KINDS) - 1)
         ty = y - 30

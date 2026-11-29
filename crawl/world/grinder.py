@@ -16,10 +16,14 @@ METAL = (70, 76, 90)            # 주둥이·통
 
 
 class Grinder:
-    def __init__(self, data, par_total):
+    def __init__(self, data, par_total, log=(), boss=False, sites=6):
         self.cx = config.SCREEN_W / 2
         self.data = data                     # 흘러나올 데이터 수 (몸에 든 것 전부)
-        self.par_total = par_total           # 세 사이트 기준 시간 합 (시간 보너스)
+        self.par_total = par_total           # 모든 사이트 기준 시간 합 (시간 보너스)
+        self.log = list(log)                 # 사이트별 기록 [{name, time, par, data, legs}] — 영수증
+        self.boss = boss                     # 보스를 격파했는지 (보너스)
+        self.sites = sites                   # 사이트 수 (등급 기준 점수)
+        self.stamp_t = 0.0                   # 등급 도장이 찍힌 뒤 지난 시간
         self.t = 0.0
         self.state = 'open'                  # open 기다림 / pull 빨려 들어가는 중 / done 끝
         self.shares = []                     # 마디마다 들어 있는 데이터 수 (빨려 들어갈 때 나눔)
@@ -43,6 +47,25 @@ class Grinder:
 
     def time_bonus(self, play_time):
         return max(0, int(self.par_total - play_time)) * config.SCORE_TIME
+
+    def boss_bonus(self):
+        return config.BOSS_BONUS if self.boss else 0
+
+    def total(self, done_time):
+        return self.score_data() + self.score_legs() + self.boss_bonus() + (self.time_bonus(done_time) if done_time is not None else 0)
+
+    def reference(self):
+        # 등급 기준 점수 (= A): 사이트마다 데이터 REF_DATA_PER_SITE개, 다리 REF_LEGS개, 보스 격파, 기준 시간의 REF_TIME_SHARE만큼 빨리
+        return (self.sites * config.REF_DATA_PER_SITE * config.SCORE_DATA + config.REF_LEGS * config.SCORE_LEG
+                + config.BOSS_BONUS + int(self.par_total * config.REF_TIME_SHARE) * config.SCORE_TIME)
+
+    def grade(self, done_time):
+        # 점수 / 기준 점수 → S ≥ 1.2 · A ≥ 1.0 · B ≥ 0.8 · C (PRD 13)
+        k = self.total(done_time) / max(1, self.reference())
+        for name, need, color in config.GRADES:
+            if k >= need:
+                return name, color
+        return config.GRADES[-1][0], config.GRADES[-1][2]
 
     # ── 모양 ──
     def half_width(self, y):
@@ -201,6 +224,8 @@ class Grinder:
         draw_static_text(x, y, '점수 계산', 18, config.WIKI_TEXT, 1.0, 'bold')
         rows = [('데이터', '%d × %d' % (self.data_in, config.SCORE_DATA), self.score_data()),
                 ('남은 다리', '%d × %d' % (self.legs_in, config.SCORE_LEG), self.score_legs())]
+        if self.boss:
+            rows.append(('보스 격파', '거대 백신', self.boss_bonus()))
         if done_time is not None:
             rows.append(('시간 보너스', '%d:%02d / 기준 %d:%02d' % (done_time // 60, done_time % 60,
                                                               self.par_total // 60, self.par_total % 60),
@@ -211,13 +236,16 @@ class Grinder:
             draw_static_text(x + 100, ry, detail, 14, config.WIKI_TEXT)
             s = '{:,}'.format(pts)
             draw_static_text(x + 320 - text_width(s, 15, 'bold'), ry, s, 15, config.COLOR_SKY, 1.0, 'bold')
-        total = self.score_data() + self.score_legs() + (self.time_bonus(done_time) if done_time is not None else 0)
+        total = self.total(done_time)
         ty = y - 40 - len(rows) * 30 - 16
         draw_line(x, ty + 28, x + 320, ty + 28, 1, config.HUD_BAR_LINE)
         draw_static_text(x, ty - 10, '최종 점수' if done_time is not None else '합계', 16, config.WIKI_TEXT, 1.0, 'bold')
         s = '{:,}'.format(total)
         size = 34 if done_time is not None else 24
         draw_static_text(x + 320 - text_width(s, size, 'bold'), ty - 14, s, size, config.COLOR_GOLD, 1.0, 'bold')
+        if done_time is not None:
+            self.draw_grade(x + 340, ty + 10, done_time)
+            self.draw_receipt(done_time)
         if done_time is not None and (self.best or self.unlocks):   # 저장: 최고 기록·새로 해금된 크롤러
             lines = (['최고 기록!'] if self.best else []) + ['새 크롤러 해금: %s' % config.KIND_INFO[k]['name'] for k in self.unlocks]
             for i, line in enumerate(lines):
@@ -225,6 +253,43 @@ class Grinder:
         if self.state == 'open':                                 # 안내 (왼쪽)
             for i, line in enumerate(['모든 사이트를 크롤링했습니다.', '크롤러를 깔때기에 넣어', '모은 데이터를 짜내세요.']):
                 draw_static_text(config.GRIND_HINT_X, config.FUNNEL_MOUTH_Y - i * 24, line, 15, config.WIKI_TEXT)
+
+
+def fmt(sec):
+    sec = int(sec)
+    return '%d:%02d' % (sec // 60, sec % 60)
+
+
+def _draw_grade(self, x, y, done_time):
+    # 등급 도장: 최종 점수 오른쪽에 크게 찍힘 — 처음엔 크고 기울어진 채 내려와 쾅 (GRADE_STAMP초)
+    name, color = self.grade(done_time)
+    u = min(1.0, self.stamp_t / config.GRADE_STAMP)
+    size = int(96 * (1 + 1.5 * (1 - u) ** 2))
+    a = min(1.0, u * 2)
+    w = text_width(name, size, 'bold')
+    draw_rect(x - 10, y - 18, 110, 116, 4, color, a)
+    draw_static_text(x + 45 - w / 2, y - 6 + (1 - u) * 40, name, size, color, a, 'bold')
+    draw_static_text(x + 2, y - 40, '등급', 13, config.HUD_LABEL, a)
+
+
+def _draw_receipt(self, done_time):
+    # 사이트별 영수증 (왼쪽): 사이트 · 걸린 시간 / 기준 (안에 들면 ★) · 데이터 +n · 잃은 다리
+    x, y = config.GRIND_HINT_X, config.FUNNEL_MOUTH_Y + 10
+    draw_static_text(x, y, '사이트별 기록', 15, config.WIKI_TEXT, 1.0, 'bold')
+    for i, r in enumerate(self.log):
+        ry = y - 30 - i * 22
+        fast = r['time'] <= r['par']
+        draw_static_text(x, ry, r['name'], 13, config.WIKI_TEXT)
+        draw_static_text(x + 90, ry, '%s / %s' % (fmt(r['time']), fmt(r['par'])), 13, config.COLOR_SKY if fast else config.HUD_LABEL)
+        if fast:
+            draw_static_text(x + 190, ry, '★', 13, (120, 220, 140), 1.0, 'bold')
+        draw_static_text(x + 210, ry, '데이터 +%d' % r['data'], 13, config.WIKI_TEXT)
+        if r['legs'] > 0:
+            draw_static_text(x + 300, ry, '다리 -%d' % r['legs'], 13, config.COLOR_RED)
+
+
+Grinder.draw_grade = _draw_grade
+Grinder.draw_receipt = _draw_receipt
 
 
 class Eye:
