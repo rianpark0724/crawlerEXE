@@ -1,0 +1,21 @@
+{
+  "id": "home",
+  "name": "홈",
+  "url": "/",
+  "layout": "home",
+  "pages_dir": "home",
+  "start": "home",
+  "targets": [],
+  "min_pages": 1,
+  "min_hops": 0,
+  "page_quota": 1,
+  "par_time": 99999,
+  "no_purge": true,
+  "safe_start": true,
+  "actions": [
+    "@start",
+    "@install",
+    "@quit"
+  ],
+  "pages": {}
+}

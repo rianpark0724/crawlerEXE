@@ -175,10 +175,16 @@ class PageLayout:
         self.paragraphs.append((x, bottom, self.width_at(top - 1, x, w), top - bottom, plain))
         return bottom
 
+    def plain_size(self, size):
+        # 링크가 아닌 보통 글의 크기 (기본은 링크와 같음 — 홈은 보통 글만 작게)
+        return size
+
     def piece_width(self, text, kind, size):
         if kind == 'ref':
             return text_width(text, self.REF_SIZE)
-        return text_width(text, size, 'bold' if kind in ('b', 'goal') else 'ui')
+        if kind in ('n', 'b'):
+            return text_width(text, self.plain_size(size), 'bold' if kind == 'b' else 'ui')
+        return text_width(text, size, 'bold' if kind == 'goal' else 'ui')
 
     def flush(self, line, x, y_top, size, color, line_h):
         # 한 줄을 실제 위치에 놓는다
@@ -207,7 +213,7 @@ class PageLayout:
                 elif kind == 'red':
                     self.text(cx, base, text, size, 'ui', self.REDLINK)
                 else:
-                    self.text(cx, base, text, size, 'bold' if kind == 'b' else 'ui', color)
+                    self.text(cx, base, text, self.plain_size(size), 'bold' if kind == 'b' else 'ui', color)
                 cx += pw
 
     # ── 페이지 출구 ──

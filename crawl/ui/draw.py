@@ -259,6 +259,14 @@ def draw_disc(tex, sx, sy, dx, dy, r, strip=3):
         y += strip
 
 
+def copy_texture(tex, sx, sy, sw, sh, x, y, w, h, alpha=1.0):
+    # 텍스처의 일부(sx, sy, sw, sh — SDL 좌표: 왼쪽 위가 원점)를 화면 (x, y, w, h — pico2d 좌표: 왼쪽 아래)에 늘려 그림
+    SDL_SetTextureAlphaMod(tex, int(255 * max(0.0, min(1.0, alpha))))
+    SDL_RenderCopy(p2d.renderer, tex, SDL_Rect(int(sx), int(sy), int(sw), int(sh)),
+                   SDL_Rect(int(x), int(config.SCREEN_H - (y + h)), int(w), int(h)))
+    SDL_SetTextureAlphaMod(tex, 255)
+
+
 def blend_add(on):
     # 빛 그리기: 켜면 이후 선·도형이 '더하기'로 섞인다 (겹칠수록 밝아짐 — 자연스러운 빛번짐). 다 그리면 꼭 끈다
     SDL_SetTextureBlendMode(pixel.texture, SDL_BLENDMODE_ADD if on else SDL_BLENDMODE_BLEND)

@@ -32,6 +32,7 @@ from world.video_enemies import AdBar, MiniPlayer, MiniWindow, Autoplay, Bufferi
 from world.mail_enemies import SpamSwarm, AttachBomb
 from world.darkness import Darkness
 from world.boss import VaccineCore, Shot, BossEye
+from world.home_deco import HomeTitle, SiteStack
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
 from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture, blend_add, new_canvas
 from ui import debug_view
@@ -83,6 +84,7 @@ music = [None]                # 지금 켜 둔 배경음 층 (바뀔 때만 soun
 run_log = []                  # 이번 판 사이트별 기록 [{name, time, par, data, legs}] — 깔때기 영수증·등급
 warm_canvas = [None]          # 문서를 미리 그려 보는 빈 텍스처 (S19-3)
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
+home_deco = [None]            # 홈 꾸밈 (블록 글자 로고, 사이트 창 더미) — 홈에서만
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
 respawn_t = 0.0               # 다 짜낸 뒤 눈이 튀어나오기까지 남은 시간
@@ -150,6 +152,7 @@ def reset_site(site_id):
     cleared, messages, clear_timer, clear_spot = False, [], 0.0, None
     lost, lost_timer = False, 0.0
     frozen[0] = False
+    home_deco[0] = None                             # 홈 꾸밈은 홈에서만 (open_home이 만듦)
 
 
 def enter_site(site_id):
@@ -185,26 +188,27 @@ def next_site():
 
 
 def open_home():
-    # crawl://home — 게임의 시작 페이지. 크롤러가 걸어 다니며 '크롤링 시작'이나 '종료' 칸을 밟는다
+    # crawl://home — 게임의 시작 페이지 (S19 새 디자인): 버튼 상자 대신 먹을 수 있는 페이지 한 장.
+    # 글 속 파란 링크('크롤링을 시작한다'·'새 크롤러를 설치한다'·'잠든다')를 밟아 먹고 그 껍데기를 갉으면 그 일을 한다
     global goal
-    reset_site(config.STAGE_ORDER[0])               # 띠(HUD)가 쓰는 사이트 값 (홈 자체는 사이트가 아님)
+    reset_site('home')
     goal = {'page': None, 'keyword': '-', 'hops': 0}
     goal_reveal[0] = None
-    names = [load_site(s)['name'] for s in config.STAGE_ORDER]
-    lines = [('CRAWL.EXE', 52, config.COLOR_ORANGE, True),
-             ('웹페이지 위를 기어 다니며 링크를 먹고 사는 크롤러', 16, config.WIKI_TEXT, False),
-             ('  →  '.join(names), 20, config.COLOR_SKY, True),
-             ('사이트마다 목표 키워드를 찾아 먹으면 다음 사이트로 — 몸과 데이터는 이어집니다', 14, config.HUD_LABEL, False),
-             ('마우스 이동 · 좌클릭 질주 · 우클릭 WAVE 돌진 · 발로 링크를 밟아 먹기', 13, config.HUD_LABEL, False)]
+    doc = site['docs']['home']
+    doc['lines'] = ['배가 고프다면 [[@start|크롤링을 시작한다]].',
+                    '몸을 바꾸고 싶다면 [[@install|새 크롤러를 설치한다]].',
+                    '지쳤다면 [[@quit|잠든다]].']
+    doc['hint'] = '파란 글자를 밟아 먹고, 먹은 껍데기 위에 잠시 서서 갉으면 그곳으로 떨어진다'
     best = save.data['best']
-    if best:
-        lines.append(('최고 기록 %s점 · %s등급 · %s · %d:%02d' % ('{:,}'.format(best['score']), best.get('grade', '-'),
-                                                         config.KIND_INFO[best['kind']]['name'], best['time'] // 60, best['time'] % 60),
-                      14, config.COLOR_GOLD, False))
-    slots = [{'label': '크롤링 시작', 'key': 'start', 'action': ('start',), 'enabled': True},
-             {'label': '크롤러 설치', 'key': 'install', 'action': ('install',), 'enabled': True},
-             {'label': '종료', 'key': 'quit', 'action': ('quit',), 'enabled': True}]
-    show_page(CrawlPage('home', lines, slots))
+    doc['best'] = ('최고 기록 %s점 · %s등급 · %s · %d:%02d' % ('{:,}'.format(best['score']), best.get('grade', '-'),
+                   config.KIND_INFO[best['kind']]['name'], best['time'] // 60, best['time'] % 60)) if best else ''
+    open_doc('home')
+    sites = []
+    for sid in stage_order:                                  # 오른쪽 창 더미: 이번 판에 지나갈 사이트의 첫 페이지
+        s = load_site(sid)
+        d = s['docs'][s['start']]
+        sites.append((s['name'], s['url'] + s['start'], Page(d, set(s['docs']), LAYOUTS[d.get('layout', s['layout'])])))
+    home_deco[0] = (HomeTitle(page.height), SiteStack(sites, page.height))
 
 
 def show_page(new_page):
@@ -239,7 +243,8 @@ def open_doc(title):
         if title == goal['page']:
             doc = mark_goal(doc, goal['keyword'], goal.get('slot'))   # 목표 문서: 키워드 자리 중 하나를 금색 키워드로 (데모는 정해 둔 자리)
         layout = LAYOUTS[doc.get('layout', site['layout'])]   # 문서에 layout이 있으면 그 모양 (404: 지나온 사이트들의 잔해)
-        pages[title] = Page(doc, set(site['docs']), layout)  # 링크 색은 사이트의 문서 제목으로, 모양은 사이트(또는 문서) layout으로
+        titles = set(site['docs']) | set(site.get('actions', []))   # 홈: '@start' 같은 할 일도 파란 링크
+        pages[title] = Page(doc, titles, layout)  # 링크 색은 사이트의 문서 제목으로, 모양은 사이트(또는 문서) layout으로
         if warm_canvas[0] is None:
             warm_canvas[0] = new_canvas()
         pages[title].prewarm(warm_canvas[0])         # 그림·글자를 미리 (처음 화면에 나올 때 멈칫하지 않게)
@@ -604,8 +609,8 @@ def toggle_pause():
     if paused[0]:
         resume_play()
         return
-    if isinstance(page, CrawlPage) or opening is not None or lost or cleared or frozen[0]:
-        return
+    if isinstance(page, CrawlPage) or opening is not None or lost or cleared or frozen[0] or site['id'] == 'home':
+        return                                        # (홈 페이지에선 일시정지 없음)
     paused[0] = True
     head = body.segs[0]
     pause_eye = Eye(head.x, head.y, splash=False)
@@ -658,7 +663,8 @@ def chew_spots():
                 boxes[lid] = (bx, by, x2 - bx, y2 - by, t + ' ' + text, tg)
             else:
                 boxes[lid] = (x, y, w, h, text, target)
-    spots = [(lid, (x, y, w, h), ('doc', target, False), text) for lid, (x, y, w, h, text, target) in boxes.items()]
+    spots = [(lid, (x, y, w, h), (target[1:],) if target.startswith('@') else ('doc', target, False), text)   # 홈: '@start' → 할 일
+             for lid, (x, y, w, h, text, target) in boxes.items()]
     if history:
         bx, from_top, bw, bh = config.BACK_SPOT
         spots.append(('back', (bx, page.height - from_top, bw, bh), ('doc', history[-1], True), '← 뒤로: ' + history[-1]))
@@ -685,7 +691,7 @@ def handle_events():
         elif event.type == SDL_KEYDOWN and event.key == SDLK_F1:
             debug_view.toggle()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_F12:
-            if isinstance(page, CrawlPage) and page.title in ('home', 'install'):
+            if (isinstance(page, CrawlPage) and page.title == 'install') or (site and site['id'] == 'home'):
                 save.dev_unlock[0] = not save.dev_unlock[0]   # 개발자 임시 전체 해금 (저장 안 함)
                 if wiz is not None:
                     wizard_info()
@@ -1253,6 +1259,12 @@ def on_land(leg):
     for enemy in page.enemies:                        # 광고 닫기 칸을 디딤
         if isinstance(enemy, AdSpawner) and any(ad.step_close(leg.foot_x, leg.foot_y) for ad in enemy.ads):
             return
+    if home_deco[0] is not None:
+        title, stack = home_deco[0]
+        if title.step(leg.foot_x, leg.foot_y):
+            sound.play('chew', 0.5)                   # 홈 로고 블록을 갉아 먹음
+        elif stack.poke(leg.foot_x, leg.foot_y):
+            sound.play('click', 0.6)                  # 뒤쪽 사이트 창을 디뎌 앞으로
     if len(footprints) > config.FOOTPRINT_MAX:
         del footprints[0]
         for enemy in page.enemies:                    # 버린 만큼 봇이 읽을 번호도 당긴다
@@ -1557,6 +1569,9 @@ def update():
     if not update_feed(game_framework.frame_time):   # 쇼츠 화면은 카메라가 카드 단위로 넘어감
         camera.update(body.segs[0].y, game_framework.frame_time)
     page.update(game_framework.frame_time)
+    if home_deco[0] is not None:
+        for deco in home_deco[0]:
+            deco.update(game_framework.frame_time)    # 홈: 로고 블록이 다시 자람 · 사이트 창이 바뀜
     for enemy in page.enemies:
         if enemy.active(camera):                      # 화면 ± ENEMY_ACTIVE_PAD 안의 적만 움직임
             enemy.update(game_framework.frame_time, footprints)
@@ -1855,6 +1870,9 @@ def draw():
             grinder.draw_under(camera)                # 깔때기 안쪽·통 (크롤러 아래)
     else:
         page.draw(camera)
+        if home_deco[0] is not None:
+            for deco in home_deco[0]:
+                deco.draw(camera)                     # 홈: 블록 글자 로고 · 사이트 창 더미
         draw_chew_spots()                             # 먹은 링크 껍데기 = 다음 문서로 가는 구멍 자리
         draw_feed()                                   # 쇼츠: 재생 막대 · 넘어가기 경고
         if arrive_hole[0] > 0:                        # 새 문서 맨 위의 도착 구멍이 메워지는 중
