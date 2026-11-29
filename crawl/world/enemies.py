@@ -279,9 +279,12 @@ def draw_revert_arrow(x, y, r, angle, color, width=2):
 from world.comments import CommentNest   # 뉴스 사이트: 댓글 부대
 from world.ads import AdSpawner          # 뉴스 사이트: 광고 팝업 (ads.py가 위의 ProtectedBlock을 쓰므로 여기서 가져옴)
 from world.shop_enemies import Captcha, StarThrower, TimeDeal, Recommender, CartRush   # 쇼핑몰 사이트 적
+from world.video_enemies import AdBar, MiniPlayer, Autoplay, Buffering, DoubleTap, SubscribeButton   # 동영상 사이트 적
 
 KINDS = {'revert': RevertBot, 'comments': CommentNest, 'ads': AdSpawner,
-         'captcha': Captcha, 'stars': StarThrower, 'deal': TimeDeal, 'recommend': Recommender, 'cart': CartRush}
+         'captcha': Captcha, 'stars': StarThrower, 'deal': TimeDeal, 'recommend': Recommender, 'cart': CartRush,
+         'adbar': AdBar, 'mini': MiniPlayer, 'autoplay': Autoplay, 'buffer': Buffering,
+         'likes': DoubleTap, 'subscribe': SubscribeButton}
 
 
 def place_enemies(page, counts):

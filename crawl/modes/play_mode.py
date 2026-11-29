@@ -28,6 +28,7 @@ from world.purge import FullVaccine, Installer, draw_noise
 from world.comments import CommentNest
 from world.ads import AdSpawner
 from world.shop_enemies import Captcha, Vaccine, StarThrower, StarShot, TimeDeal, Recommender, Cart, CartRush
+from world.video_enemies import AdBar, MiniPlayer, MiniWindow, Autoplay, Buffering, DoubleTap, SubscribeButton
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
 from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom
 from ui import debug_view
@@ -205,6 +206,8 @@ def show_page(new_page):
     else:
         body.place(*page.spawn())                   # 문서 이동: 같은 몸을 맨 위에 다시 세움 (자란 마디·잃은 다리 유지)
     body.on_land = on_land                          # 착지 이벤트 연결
+    if not isinstance(new_page, CrawlPage):
+        body.iframe = max(body.iframe, config.ARRIVE_IFRAME)   # 새 문서에 들어오면 잠깐 무적 (들어오자마자 맞지 않게)
     fade = config.PAGE_FADE_TIME
 
 
@@ -679,6 +682,14 @@ def check_hits():
             dangers += [('rect', c.rect(), c) for c in e.rolling()]     # 굴러오는 카트
         elif isinstance(e, Captcha):
             dangers += [('circle', (*v.tip(), config.VAC_TIP_R), v) for v in e.stabbing()]   # 찌르러 오는 백신 바늘
+        elif isinstance(e, AdBar):
+            dangers += [('rect', b.rect(), b) for b in e.slamming()]     # 광고 바가 생기는 순간만 맞음
+        elif isinstance(e, MiniPlayer):
+            dangers += [('rect', w.rect(camera), w) for w in e.flying()]   # 떠다니는 미니 플레이어 창
+        elif isinstance(e, DoubleTap):
+            dangers += [('circle', (h.x, h.y, config.LIKE_R), h) for h in e.popping()]   # 펑 하는 하트
+        elif isinstance(e, SubscribeButton) and e.slamming():
+            dangers.append(('circle', (e.x, e.y, config.SUB_R), e))     # 내려찍는 구독 단추
     for shape, d, enemy in dangers:
         if shape == 'circle':
             hit_seg = lambda seg, r_seg, d=d: circle_circle(d[0], d[1], d[2], seg.x, seg.y, r_seg)
@@ -708,11 +719,31 @@ def check_hits():
                 body.knock(*enemy.push_dir(seg.x, seg.y))   # 보호된 문단: 바깥쪽으로 튕겨 나감
             if isinstance(enemy, StarShot):
                 enemy.dead = True                           # 맞힌 별은 사라짐
+            if isinstance(enemy, MiniWindow):
+                enemy.hit(seg.x, seg.y, camera)             # 미니 플레이어: 크롤러 반대쪽으로 튕겨 나감
             if isinstance(enemy, Cart):
                 enemy.grab()                                # 카트에 실려 화면 끝까지 밀려감
             if isinstance(enemy, Vaccine):
                 enemy.hit()                                 # 찌른 백신은 멈칫
             return                                          # 한 번에 한 번만 맞음
+
+
+def update_autoplay():
+    # 자동재생 카드: 뜨면 끌려갈 영상을 정해 카드에 쓰고, 카운트다운이 끝나면 그 영상으로 끌려감 (방문 수에는 안 셈)
+    if cleared or lost or next_doc is not None or opening is not None:
+        return
+    for e in page.enemies:
+        if not isinstance(e, Autoplay):
+            continue
+        if e.card is not None and not e.card['title']:
+            far = [t for t, d in site['docs'].items() if d.get('kind') == 'watch' and t not in (page.title, goal['page'])]
+            fresh = [t for t in far if t not in visited] or far
+            e.card['title'] = random.choice(fresh) if fresh else page.title
+        if e.card is not None and e.go:
+            c = e.card                                # 카드 자리에서 빨간 창이 열리며 끌려감
+            e.fired()
+            start_opening(('doc', c['title'], False, 'auto'), (c['x'], c['y'], config.AUTO_W, config.AUTO_H), config.COLOR_RED)
+            return
 
 
 def push_out_walls():
@@ -721,7 +752,7 @@ def push_out_walls():
     r = body.seg_size(0) / 2
     walls = [e for e in page.enemies if isinstance(e, ProtectedBlock)]
     for e in page.enemies:
-        if isinstance(e, (AdSpawner, Recommender)):
+        if isinstance(e, (AdSpawner, Recommender, AdBar)):
             walls += e.walls()                        # 떨어진 광고·추천 상품 카드도 벽
     if installer is not None and not isinstance(page, CrawlPage):
         walls.append(installer)                       # NULL.EXE 설치 창도 벽
@@ -784,6 +815,9 @@ def spike(leg):
                 if near(v.x, v.y):
                     v.state, v.t = 'rest', config.VAC_REST - config.SPIKE_STOP   # 멈칫을 SPIKE_STOP초로
                     hit = True
+        elif isinstance(e, SubscribeButton) and near(e.x, e.y):
+            e.stun(config.SPIKE_STOP)                 # 구독 단추: 그 자리에 내려앉아 멈춤
+            hit = True
     ability_fx.append([x, y, 0.0, 'spike', hit])
 
 
@@ -916,6 +950,8 @@ def on_land(leg):
         return
     if robot_check() is not None:
         return                                        # 로봇 확인 중: 링크를 먹을 수 없음 (판의 칸을 골라 풀어야 함)
+    if any(isinstance(e, Buffering) and e.inside(leg.foot_x, leg.foot_y) for e in page.enemies):
+        return                                        # 버퍼링 중인 자리: 링크가 안 먹힘
     if leg.ability == 'spike':
         spike(leg)                                    # 가시 다리: 둘레의 적을 멈춤
     group = page.eat_at(leg.foot_x, leg.foot_y)
@@ -1069,7 +1105,10 @@ def do_action(action):
     # 창이 다 열린 뒤 할 일
     global body
     if action[0] == 'doc':
+        new = action[1] not in visited
         go_to(action[1], action[2])
+        if len(action) > 3 and action[3] == 'auto' and new:
+            visited.remove(action[1])                 # 자동재생으로 끌려온 영상은 방문 수에 안 셈
         body.drop()                                   # 구멍으로 떨어져 들어옴
         arrive_hole[0] = config.ARRIVE_HOLE_TIME
     elif action[0] == 'complete':
@@ -1170,8 +1209,13 @@ def update():
             if isinstance(enemy, AdSpawner) and not cleared:
                 enemy.drop(game_framework.frame_time, body, page)   # 광고: 가는 길 앞에 떨어뜨림
             if hasattr(enemy, 'watch'):
-                enemy.watch(game_framework.frame_time, body)   # 쇼핑몰 적: 크롤러를 보고 움직임
+                enemy.watch(game_framework.frame_time, body)   # 쇼핑몰·동영상 적: 크롤러를 보고 움직임
+            if hasattr(enemy, 'view'):
+                enemy.view(camera)                    # 화면 좌표로 움직이는 적 (미니 플레이어)
     body.burden = sum(e.stuck_count() for e in page.enemies if isinstance(e, CommentNest))
+    if any(isinstance(e, Buffering) and e.inside(body.segs[0].x, body.segs[0].y) for e in page.enemies):
+        body.burden += config.BUF_SLOW / config.COMMENT_SLOW   # 버퍼링 원 안: 끈적하게 느려짐 (댓글 벌레와 같은 느려짐 식)
+    update_autoplay()
     ingest.update(game_framework.frame_time, body)    # 날아가는 글자, 도착하면 꿀꺽·저장
     body.stored = len(ingest.stored)
     check_reverts()

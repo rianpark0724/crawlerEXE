@@ -28,5 +28,118 @@
   "page_quota": 3,
   "par_time": 150,
   "dark": true,
-  "pages": {}
+  "pages": {
+    "자취생 10분 김치볶음밥 (계란 반숙 꿀팁)": {
+      "enemies": {
+        "adbar": 1,
+        "mini": 1,
+        "autoplay": 1,
+        "subscribe": 1
+      },
+      "parts": {
+        "long": 1
+      }
+    },
+    "보스 3페이즈 노히트 공략 · 패턴 전부 정리": {
+      "enemies": {
+        "adbar": 1,
+        "buffer": 1,
+        "autoplay": 1,
+        "subscribe": 1
+      }
+    },
+    "하루 15분 홈트 · 층간소음 없는 버전": {
+      "enemies": {
+        "adbar": 1,
+        "mini": 1,
+        "buffer": 1,
+        "subscribe": 1
+      },
+      "parts": {
+        "long": 1
+      }
+    },
+    "비 오는 날 듣기 좋은 로파이 플레이리스트 1시간": {
+      "enemies": {
+        "adbar": 1,
+        "mini": 1,
+        "autoplay": 1,
+        "subscribe": 1
+      }
+    },
+    "링크 먹는 사각형 실제로 찍혔습니다 (제보 영상 분석)": {
+      "enemies": {
+        "adbar": 1,
+        "buffer": 1,
+        "autoplay": 1,
+        "subscribe": 1
+      }
+    },
+    "되돌리기 봇 vs 크롤러, 1시간 관찰 결과 (4K)": {
+      "enemies": {
+        "adbar": 1,
+        "mini": 1,
+        "buffer": 1,
+        "subscribe": 1
+      }
+    },
+    "시험 2주 전 공부 브이로그 · 새벽 5시 기상": {
+      "enemies": {
+        "adbar": 1,
+        "mini": 1,
+        "autoplay": 1,
+        "subscribe": 1
+      },
+      "parts": {
+        "mag": 1
+      }
+    },
+    "3만 원대 무선 키보드 5종 비교 리뷰": {
+      "enemies": {
+        "adbar": 1,
+        "buffer": 1,
+        "autoplay": 1,
+        "subscribe": 1
+      }
+    },
+    "1박 2일 바닷가 소도시 여행 브이로그": {
+      "enemies": {
+        "adbar": 1,
+        "mini": 1,
+        "buffer": 1,
+        "subscribe": 1
+      },
+      "parts": {
+        "spike": 1
+      }
+    },
+    "크롤러 처음 키워봤습니다 · 사각형 지네 입양 브이로그": {
+      "enemies": {
+        "adbar": 1,
+        "mini": 1,
+        "autoplay": 1,
+        "subscribe": 1
+      }
+    },
+    "쇼츠: 보스전 마지막 1HP 역전": {
+      "enemies": {
+        "likes": 1
+      }
+    },
+    "쇼츠: 고양이가 키보드 밟았을 때": {
+      "enemies": {
+        "likes": 1
+      }
+    },
+    "쇼츠: 편의점 신상 솔직 후기": {
+      "enemies": {
+        "likes": 1
+      }
+    },
+    "쇼츠: 3초 만에 계란 까는 법": {
+      "enemies": {
+        "likes": 1
+      }
+    }
+  }
 }

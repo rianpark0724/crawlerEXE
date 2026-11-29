@@ -140,6 +140,7 @@ class VideoLayout(PageLayout):
         self.text_mid(x + 52, mid - 10, doc['subs'], 12, 'ui', SUBTLE)
         bx = x + 52 + max(text_width(doc['subs'], 12), 120) + 24
         self.fill(bx, mid - 18, 66, 36, WHITE)
+        self.sub_spot = (bx + 33, mid)
         self.text_mid(bx + 15, mid, '구독', 14, 'bold', BLACK)
         rx = x + PLAYER_W
         for label in ['저장', '공유']:
@@ -302,6 +303,10 @@ AVATARS = [(200, 90, 60), (60, 150, 110), (90, 110, 200), (170, 120, 50), (150, 
 
 def played_time(total, k):
     # '12:40'과 재생 비율 k → 지금 재생 위치 글 ('3:48')
-    m, s = total.split(':')
-    t = int((int(m) * 60 + int(s)) * k)
+    secs = 0
+    for part in total.split(':'):                       # '12:40' 또는 '1:02:18' (시:분:초)
+        secs = secs * 60 + int(part)
+    t = int(secs * k)
+    if t >= 3600:
+        return '%d:%02d:%02d' % (t // 3600, t // 60 % 60, t % 60)
     return '%d:%02d' % (t // 60, t % 60)
