@@ -57,6 +57,7 @@ class MailLayout(PageLayout):
     CONTENT_X = SIDE_W + 40           # 가운데 판 안쪽
     CONTENT_W = config.SCREEN_W - SIDE_W - 80
     HEADER_H = 64
+    BAIT_PREFIX = False               # 낚시 표기 [[~가짜 주소|글]] = 피싱 링크: 진짜 링크와 똑같이 보이고 주소만 다름
 
     def build(self, doc):
         doc = dict(MAIL_DEFAULTS, **doc)

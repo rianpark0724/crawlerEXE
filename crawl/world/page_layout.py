@@ -29,7 +29,7 @@ from ui.draw import text_width, text_height
 TOKEN = re.compile(r'\[\[([!~]?)([^\]|]+?)(?:\|(.+?))?\]\]|\*\*(.+?)\*\*|\[(\d+|출처 필요)\]|\{\{(.+?)\|(.+?)\}\}|<<(.+?)>>')
 
 
-def parse(markup, titles):
+def parse(markup, titles, bait_prefix=True):
     # 표기가 섞인 글 → [(글, 종류, 링크 대상)]. 종류: 'n' 보통, 'b' 굵게, 'link' 파란 링크, 'red' 빨간 링크, 'ref' 각주
     spans, pos = [], 0
     for m in TOKEN.finditer(markup):
@@ -40,9 +40,11 @@ def parse(markup, titles):
             shown = m.group(3) if m.group(3) else target
             blue = not m.group(1) and target in titles        # 사이트에 그 문서가 있어야 파랑
             if m.group(1) == '~':
-                if m.group(3):
+                if m.group(3) and bait_prefix:
                     shown = '[' + target + '] ' + m.group(3)       # 말머리: [충격] [단독] …
-                spans.append((shown, 'bait', None))             # 낚시 링크
+                elif m.group(3):
+                    shown = m.group(3)                             # 피싱 (메일): 말머리 자리는 가짜 주소 — 화면엔 안 보임
+                spans.append((shown, 'bait', target))           # 낚시 링크 (대상 = 말머리·가짜 주소)
             else:
                 spans.append((shown, 'link' if blue else 'red', target))
         elif m.group(4) is not None:
@@ -87,6 +89,7 @@ class PageLayout:
     CONTENT_X = config.WIKI_CONTENT_X      # 본문 왼쪽 x
     CONTENT_W = config.WIKI_CONTENT_W      # 본문 폭
     LINK_UNDERLINE = False                 # 링크에 밑줄 (뉴스처럼)
+    BAIT_PREFIX = True                     # 낚시 링크의 말머리를 글 앞에 보임 (뉴스). 메일은 False = 피싱 (주소만 다름)
 
     def __init__(self, height, titles):
         self.height = height
@@ -95,6 +98,7 @@ class PageLayout:
         self.links = []          # 파란 링크 조각 위치 (x, y, w, h, 글, 대상 문서, 링크 번호) — 데이터 조각
         self.goals = []          # 목표 키워드 조각 위치 (x, y, w, h)
         self.baits = []          # 낚시 링크 조각 (x, y, w, h, 낚시 번호)
+        self.bait_urls = {}      # 낚시 번호 → 말머리·가짜 주소 (메일 피싱 링크의 주소 표시줄)
         self.paragraphs = []     # 본문 문단 (x, 아래 y, w, h, 링크·키워드 없는 평범한 문단인지) — 보호된 문단 후보
         self.exit_rect = None    # 다음 문서 상자 (x, 아래 y, w, h) — 페이지 출구
         self.nest_spot = None    # 댓글 둥지 자리 (x, y) — 댓글란이 있는 사이트(뉴스)만
@@ -145,7 +149,7 @@ class PageLayout:
         size = size or self.BODY_SIZE
         color = color or self.TEXT
         line_h = line_h or self.LINE_H
-        words = to_words(parse(markup, self.titles))
+        words = to_words(parse(markup, self.titles, self.BAIT_PREFIX))
         space = text_width(' ', size)
         line, line_w = [], 0
         for word in words:
@@ -199,6 +203,7 @@ class PageLayout:
                     bid = self.link_count + n                 # 여러 단어로 나뉜 낚시 링크도 한 번호
                     self.items.append(('bait', base, base + text_height(size), cx, base, text, size, bid))
                     self.baits.append((cx, base, pw, text_height(size), bid))
+                    self.bait_urls[bid] = target
                 elif kind == 'red':
                     self.text(cx, base, text, size, 'ui', self.REDLINK)
                 else:

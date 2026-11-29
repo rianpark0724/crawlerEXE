@@ -29,6 +29,7 @@ from world.comments import CommentNest
 from world.ads import AdSpawner
 from world.shop_enemies import Captcha, Vaccine, StarThrower, StarShot, TimeDeal, Recommender, Cart, CartRush
 from world.video_enemies import AdBar, MiniPlayer, MiniWindow, Autoplay, Buffering, DoubleTap, SubscribeButton
+from world.mail_enemies import SpamSwarm, AttachBomb
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
 from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom
 from ui import debug_view
@@ -72,6 +73,7 @@ wiz_seen = [False]            # 설치 마법사 준비 창(로딩)은 처음 �
 wiz = None                    # 크롤러 설치 마법사 상태 (crawl://install에 있는 동안) — 아래 open_install
 crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 / 'tri' 삼각형 / 'orb' 원형) — python main.py tri
 feed = {'k': 0, 't': 0.0, 'move': None, 'from': 0.0, 'cut': 0.0}   # 쇼츠 화면: 지금 카드 · 재생 시간 · 넘어가는 중(지난 시간) · 다리 잘림 간격
+hook = [None]                 # 피싱 낚싯줄 {줄 끝 화면 좌표·속도·목적지, 't', 'drain'} (메일) — 걸려 있지 않으면 None
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
@@ -200,6 +202,7 @@ def show_page(new_page):
     page = new_page
     camera = Camera(page.height)                    # 페이지 맨 위에서 시작
     feed.update({'k': 0, 't': 0.0, 'move': None, 'cut': 0.0})   # 쇼츠 화면이면 첫 카드부터
+    hook[0] = None                                  # 문서를 옮기면 낚싯줄은 풀림
     target_x, target_y = camera.to_world(mouse_x, mouse_y)
     if body is None:
         body = make_body(*page.spawn())             # 새 판: 시작 몸 (이번 판의 크롤러 종류로)
@@ -688,6 +691,10 @@ def check_hits():
             dangers += [('rect', w.rect(camera), w) for w in e.flying()]   # 떠다니는 미니 플레이어 창
         elif isinstance(e, DoubleTap):
             dangers += [('circle', (h.x, h.y, config.LIKE_R), h) for h in e.popping()]   # 펑 하는 하트
+        elif isinstance(e, SpamSwarm):
+            dangers += [('circle', (x, y, r), t) for x, y, r, t in e.hits()]   # 쫓아오는 봉투 행렬
+        elif isinstance(e, AttachBomb) and e.ring() is not None:
+            dangers.append(('ring', e.ring(), e))     # 퍼지는 충격파 고리
         elif isinstance(e, SubscribeButton) and e.slamming():
             dangers.append(('circle', (e.x, e.y, config.SUB_R), e))     # 내려찍는 구독 단추
     for shape, d, enemy in dangers:
@@ -695,6 +702,12 @@ def check_hits():
             hit_seg = lambda seg, r_seg, d=d: circle_circle(d[0], d[1], d[2], seg.x, seg.y, r_seg)
             hit_leg = lambda leg, d=d: leg_hit(leg, *d)
             cx, cy = d[0], d[1]                             # 잘린 다리가 튕겨 나갈 기준
+        elif shape == 'ring':
+            # 고리 (x, y, 반지름 r, 두께 b): 가운데까지 거리가 r ± b/2 안이면 닿음 (마디는 마디 반지름만큼 더)
+            ring_d = lambda px, py, d=d: abs(math.hypot(px - d[0], py - d[1]) - d[2])
+            hit_seg = lambda seg, r_seg, d=d: ring_d(seg.x, seg.y) <= d[3] / 2 + r_seg
+            hit_leg = lambda leg, d=d: ring_d(leg.knee_x, leg.knee_y) <= d[3] / 2 or ring_d(leg.foot_x, leg.foot_y) <= d[3] / 2
+            cx, cy = d[0], d[1]                             # 고리 가운데에서 바깥으로 튕김
         else:
             hit_seg = lambda seg, r_seg, d=d: circle_rect(seg.x, seg.y, r_seg, *d)
             hit_leg = lambda leg, d=d: leg_hit_rect(leg, *d)
@@ -815,6 +828,8 @@ def spike(leg):
                 if near(v.x, v.y):
                     v.state, v.t = 'rest', config.VAC_REST - config.SPIKE_STOP   # 멈칫을 SPIKE_STOP초로
                     hit = True
+        elif isinstance(e, SpamSwarm) and e.stun(x, y, config.SPIKE_R, config.SPIKE_STOP):
+            hit = True                                # 스팸 행렬: 멈춤
         elif isinstance(e, SubscribeButton) and near(e.x, e.y):
             e.stun(config.SPIKE_STOP)                 # 구독 단추: 그 자리에 내려앉아 멈춤
             hit = True
@@ -855,6 +870,164 @@ def bitten(leg):
         messages.append([leg.foot_x, leg.foot_y + 20, '낚였다! -1', 0.0])
     else:
         messages.append([leg.foot_x, leg.foot_y + 20, '낚였다!', 0.0])
+
+
+def hooked(leg):
+    # 피싱 링크를 먹음 (S15-5): 화면 밖에서 낚싯줄이 머리를 꿰어 끌어당김. 당기는 곳(줄 끝)은 화면 밖 둘레를 미끄러지듯 옮겨 다님.
+    # 게이지(HOOK_TIME)는 당기는 반대쪽으로 버틸 때만 줄고(질주·돌진이면 더 빨리), 안 버티면 다시 참. 0이 되어야 끊김
+    global shake
+    if hook[0] is None:
+        head = body.segs[0]
+        sx, sy = camera.to_screen(head.x, head.y)
+        p = edge_param(sx, sy)
+        hook[0] = {'p': p, 'v': 0.0, 'tp': p, 'pick': 0.0, 'gauge': config.HOOK_TIME,
+                   'drain': config.HOOK_DRAIN * 0.5, 'resist': 0.0, 't': 0.0}
+        shake = config.SHAKE_TIME * 0.6
+        messages.append([leg.foot_x, leg.foot_y + 20, '피싱! 낚였다', 0.0])
+
+
+def edge_len():
+    # 줄 끝이 다니는 길 = 화면보다 HOOK_OUT만큼 큰 사각형의 둘레 길이
+    view_h = config.SCREEN_H - config.HUD_BAR_H
+    return 2 * (config.SCREEN_W + view_h + 4 * config.HOOK_OUT)
+
+
+def edge_point(p):
+    # 둘레 위 거리 p(0 ~ edge_len) → 화면 좌표. 왼쪽 아래 모서리에서 시계 반대 방향(아래 → 오른쪽 → 위 → 왼쪽)
+    o = config.HOOK_OUT
+    view_h = config.SCREEN_H - config.HUD_BAR_H
+    w, h = config.SCREEN_W + 2 * o, view_h + 2 * o
+    p %= edge_len()
+    if p < w:
+        return -o + p, -o
+    if p < w + h:
+        return config.SCREEN_W + o, -o + (p - w)
+    if p < 2 * w + h:
+        return config.SCREEN_W + o - (p - w - h), view_h + o
+    return -o, view_h + o - (p - 2 * w - h)
+
+
+def edge_param(sx, sy):
+    # 화면 좌표 (sx, sy)에서 가장 가까운 둘레 자리의 p (처음 걸릴 때: 머리에서 가장 가까운 화면 밖)
+    n = 96
+    return min((edge_len() * k / n for k in range(n)),
+               key=lambda p: math.hypot(edge_point(p)[0] - sx, edge_point(p)[1] - sy))
+
+
+def update_hook(dt):
+    # 줄 끝: HOOK_GLIDE마다 둘레 위 새 목적지(지금 자리에서 ±HOOK_SWING 안)를 골라 관성 있게 미끄러짐.
+    # 머리: 줄 끝 쪽으로 HOOK_PULL로 끌림 (화면 밖으로는 안 나감). 반대로 버티면 덜 끌리고 게이지가 빨리 줄어듦
+    global data_count, data_flash
+    h = hook[0]
+    if h is None:
+        return
+    if isinstance(page, CrawlPage) or lost:
+        hook[0] = None                                # 문서를 떠남
+        return
+    h['t'] += dt
+    h['pick'] -= dt
+    if h['pick'] <= 0:
+        h['pick'] = config.HOOK_GLIDE
+        h['tp'] = h['p'] + random.uniform(-config.HOOK_SWING, config.HOOK_SWING)
+    h['v'] += (h['tp'] - h['p']) * 4 * dt                    # 목적지 쪽으로 가속
+    h['v'] = max(-config.HOOK_GLIDE_SPEED, min(config.HOOK_GLIDE_SPEED, h['v'])) * (1 - 1.5 * dt)   # 최대 속도 + 약한 감속
+    h['p'] += h['v'] * dt
+    head = body.segs[0]
+    ax, ay = camera.to_world(*edge_point(h['p']))
+    dx, dy = ax - head.x, ay - head.y
+    d = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / d, dy / d                                  # 당기는 방향 (단위 벡터)
+    # 버팀: 커서가 당기는 반대쪽에 있으면 (cos > HOOK_RESIST_COS) — 질주·돌진·BALL 중이면 '대쉬'
+    cx, cy = target_x - head.x, target_y - head.y
+    cd = math.hypot(cx, cy) or 1.0
+    against = -(cx * ux + cy * uy) / cd > config.HOOK_RESIST_COS
+    dash = against and (left_down or body.busy() or body.invincible(0))
+    if against:
+        h['gauge'] -= dt * (config.HOOK_DASH_RATE if dash else config.HOOK_RESIST_RATE)   # 버팀: 줄어듦
+    else:
+        h['gauge'] = min(config.HOOK_TIME, h['gauge'] + dt * config.HOOK_REFILL)        # 안 버팀: 다시 참
+    h['resist'] = 1.0 if dash else (0.5 if against else 0.0)  # 그리기용 (게이지 막대 색)
+    pull = config.HOOK_PULL * (0.5 if against else 1.0)
+    head.x += ux * pull * dt
+    head.y += uy * pull * dt
+    m = config.HOOK_KEEP                                     # 크롤러는 화면 밖으로 나가지 않음 (가장자리까지만 끌림)
+    head.x = max(m, min(config.SCREEN_W - m, head.x))
+    head.y = max(camera.y + m, min(camera.y + config.SCREEN_H - config.HUD_BAR_H - m, head.y))
+    h['drain'] -= dt
+    if h['drain'] <= 0:
+        h['drain'] = config.HOOK_DRAIN
+        eaten = [g for g in page.groups.values() if g['eaten']]
+        if eaten:
+            lose_link(min(eaten, key=lambda g: g['age']))   # 가장 최근에 먹은 링크가 줄을 타고 빠져나감
+        elif data_count > 0:
+            data_count -= 1
+            data_flash = config.DATA_FLASH
+    if h['gauge'] <= 0:
+        hook[0] = None
+
+
+def draw_hook():
+    # 화면 밖 줄 끝에서 머리까지 팽팽한 낚싯줄 + 갈고리, 줄을 타고 나가는 0·1, 머리 위 게이지 (버티면 노랑, 대쉬면 초록)
+    h = hook[0]
+    if h is None:
+        return
+    head = body.segs[0]
+    ex, ey = edge_point(h['p'])
+    hx, hy = head.x, head.y - camera.y
+    draw_line(ex, ey, hx, hy, 2, (230, 230, 230), 0.9)
+    d = math.hypot(ex - hx, ey - hy) or 1.0
+    ux, uy = (ex - hx) / d, (ey - hy) / d
+    draw_line(hx, hy, hx - uy * 8, hy + ux * 8, 3, (200, 200, 210))   # 갈고리 끝
+    for k in range(4):                                                 # 빠져나가는 데이터
+        u = (h['t'] * 1.2 + k / 4) % 1
+        draw_static_text(hx + (ex - hx) * u + 4, hy + (ey - hy) * u, '01'[k % 2], 12, config.COLOR_GOLD, 1 - u)
+    # 가장자리 화살표: 당기는 곳이 화면 밖 어디인지 (화면 안쪽 가장자리에 표시)
+    view_h = config.SCREEN_H - config.HUD_BAR_H
+    ax = max(14, min(config.SCREEN_W - 14, ex))
+    ay = max(14, min(view_h - 14, ey))
+    fill_rect(ax - 6, ay - 6, 12, 12, config.COLOR_RED, 0.8)
+    k = max(0.0, h['gauge'] / config.HOOK_TIME)
+    color = (120, 220, 120) if h['resist'] >= 1 else ((240, 210, 90) if h['resist'] > 0 else config.COLOR_RED)
+    fill_rect(hx - 30, hy + 30, 60, 5, (60, 60, 60))
+    fill_rect(hx - 30, hy + 30, 60 * k, 5, color)
+    draw_static_text(hx - 46, hy + 39, '반대로 달려 끊기', 11, (230, 230, 230), 0.85)
+
+
+def link_url_under():
+    # 머리에서 HOVER_R 안의 가장 가까운 링크 → (주소, 링크 상자). 진짜 링크는 crawl://…, 피싱은 가짜 주소. 없으면 None
+    head = body.segs[0]
+    best, best_d = None, config.HOVER_R
+    for x, y, w, h, bid in page.baits:
+        d = math.hypot(max(x - head.x, 0, head.x - x - w), max(y - head.y, 0, head.y - y - h))
+        if d < best_d:
+            best, best_d = ('http://' + page.bait_urls.get(bid, ''), (x, y, w, h)), d
+    for x, y, w, h, text, target, lid in page.links:
+        if page.groups[lid]['eaten']:
+            continue
+        d = math.hypot(max(x - head.x, 0, head.x - x - w), max(y - head.y, 0, head.y - y - h))
+        if d < best_d:
+            best, best_d = ('crawl:/' + site['url'] + target, (x, y, w, h)), d
+    return best
+
+
+def draw_status_url():
+    # 링크 주소 (메일 사이트만 — 피싱을 알아보는 단서): 가까운 링크 바로 위 말풍선 + 실제 브라우저처럼 왼쪽 아래 표시줄
+    if isinstance(page, CrawlPage) or page.style.BAIT_PREFIX or opening is not None or hook[0] is not None:
+        return
+    found = link_url_under()
+    if found is None:
+        return
+    url, (x, y, w, h) = found
+    tw = text_width(url, 12) + 14
+    bx = max(4, min(config.SCREEN_W - tw - 4, x))
+    by = y + h + 6 - camera.y
+    fill_rect(bx, by, tw, 20, (20, 20, 22), 0.92)
+    draw_rect(bx, by, tw, 20, 1, (120, 120, 120))
+    draw_static_text(bx + 7, by + 4, url, 12, (232, 234, 237))
+    w2 = text_width(url, 13) + 20
+    fill_rect(0, 0, w2, config.STATUS_H, (32, 33, 36), 0.95)
+    draw_rect(0, 0, w2, config.STATUS_H, 1, (90, 90, 90))
+    draw_static_text(10, 5, url, 13, (232, 234, 237))
 
 
 def lose_link(group):
@@ -946,7 +1119,10 @@ def on_land(leg):
             messages.append([part.x, part.y + 24, '+' + config.ABILITY[ability][1], 0.0])
         return
     if not isinstance(page, CrawlPage) and page.bait_at(leg.foot_x, leg.foot_y) is not None:
-        bitten(leg)                                   # 낚시 링크에 물림
+        if page.style.BAIT_PREFIX:
+            bitten(leg)                               # 낚시 링크에 물림
+        else:
+            hooked(leg)                               # 피싱 링크 (메일): 낚싯줄에 걸려 끌려감
         return
     if robot_check() is not None:
         return                                        # 로봇 확인 중: 링크를 먹을 수 없음 (판의 칸을 골라 풀어야 함)
@@ -1216,6 +1392,7 @@ def update():
     if any(isinstance(e, Buffering) and e.inside(body.segs[0].x, body.segs[0].y) for e in page.enemies):
         body.burden += config.BUF_SLOW / config.COMMENT_SLOW   # 버퍼링 원 안: 끈적하게 느려짐 (댓글 벌레와 같은 느려짐 식)
     update_autoplay()
+    update_hook(game_framework.frame_time)            # 피싱 낚싯줄 (메일)
     ingest.update(game_framework.frame_time, body)    # 날아가는 글자, 도착하면 꿀꺽·저장
     body.stored = len(ingest.stored)
     check_reverts()
@@ -1508,6 +1685,7 @@ def draw():
     if paused[0]:
         draw_pause()                                  # 멈춘 세상 위 어두운 막 + 칸 (크롤러는 그 위에)
     body.draw(camera)                                 # (깔때기 주둥이 속으로 들어간 마디는 그리지 않음)
+    draw_hook()                                       # 피싱 낚싯줄 (메일)
     if isinstance(body, TriBody) and not paused[0] and opening is None and body.dying is None:
         draw_tri_aim()                                # △ 목적지 표시
     if paused[0]:
@@ -1577,6 +1755,7 @@ def draw():
              config.COLOR_RED if flash else config.COLOR_SKY)
     draw_goal_reveal()
     draw_abilities()
+    draw_status_url()                                 # 메일: 왼쪽 아래 링크 주소 (피싱 알아보기)
     if save.dev_unlock[0]:
         draw_static_text(config.SCREEN_W - 380, config.SCREEN_H - config.HUD_BAR_H + 10, '[DEV] ALL UNLOCKED', 12, config.COLOR_RED, 1.0, 'bold')
 

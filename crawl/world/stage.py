@@ -151,6 +151,7 @@ class Page:
         self.sub_spot = layout.sub_spot           # 구독 단추 자리 (동영상)
         self.short_cards = layout.short_cards     # 쇼츠 카드 (동영상) — 있으면 카메라가 카드 단위로 넘어감
         self.baits = layout.baits           # 낚시 링크 조각 (x, y, w, h, 낚시 번호)
+        self.bait_urls = layout.bait_urls   # 낚시 번호 → 가짜 주소 (메일 피싱)
         self.sprung = {}                    # 낚시 번호 → [물고 난 뒤 지난 시간, 물린 x, 물린 y] (BAIT_REARM 동안 힘 빠짐)
         self.time = 0.0                     # 키워드 반짝임용
         self.parts = []                     # 다리 파츠 (play_mode가 사이트 설정 개수대로 무작위 배치)
@@ -276,8 +277,8 @@ class Page:
         for part in self.parts:                    # 다리 파츠 (페이지 글 위, 크롤러 아래)
             if not part.taken and bottom - 20 <= part.y <= top + 20:
                 part.draw(camera)
-        for age, x, y in self.sprung.values():     # 낚시 링크가 문 자리: 이빨 달린 턱이 콱 다물림
-            if age < config.BAIT_SNAP_TIME:
+        for age, x, y in self.sprung.values():     # 낚시 링크가 문 자리: 이빨 달린 턱이 콱 다물림 (피싱은 낚싯줄을 play_mode가 그림)
+            if age < config.BAIT_SNAP_TIME and self.style.BAIT_PREFIX:
                 draw_jaws(x, y - camera.y, age / config.BAIT_SNAP_TIME)
         # 수집 이펙트: 착지한 자리에서 링크 색 원이 퍼지며 사라짐
         for x, y, age in self.bursts:
@@ -291,7 +292,7 @@ class Page:
             draw_static_text(x, sy, text, size, config.WIKI_REDLINK, a * 0.6)
             return
         phase = (self.time + bid * 0.37) % config.BAIT_FLICKER
-        glitch = phase < config.BAIT_GLITCH
+        glitch = phase < config.BAIT_GLITCH and self.style.BAIT_PREFIX   # 피싱(메일)은 지직거리지도 않음 — 주소로만 알아봄
         color = config.COLOR_RED if glitch else self.style.LINK
         dx = 1.5 if glitch else 0.0
         draw_static_text(x + dx, sy, text, size, color, config.LINK_ALPHA)
