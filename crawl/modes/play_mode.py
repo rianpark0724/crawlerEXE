@@ -836,6 +836,11 @@ def update_music():
     layers, fade, duck = music_now()
     key = (tuple(layers), duck)
     if music[0] != key:
+        was_dark = music[0] is not None and music[0][0] == tuple(config.BGM_DARK)
+        if tuple(layers) == tuple(config.BGM_DARK) and not was_dark and site and site['id'] == 'core':
+            sound.play('dark_in')                     # 어둠으로 빨려 들어감 — 슈욱 (보스 도망·추격)
+        elif was_dark and layers and fade == config.BGM_BURST:
+            sound.play('dark_out')                    # 어둠에서 튀어나옴 — 음악이 확 들어오는 순간
         music[0] = key
         sound.set_layers(layers, fade)
         sound.duck(duck)
@@ -1202,6 +1207,7 @@ def on_land(leg):
     if paused[0]:
         return                                        # 일시정지 중 걸음은 메뉴 고르기일 뿐 (먹기·발자국 없음)
     debug_view.note_landing(leg.foot_x, leg.foot_y)
+    sound.step(crawler_kind, leg.foot_x)              # 착지음: 디딘 가로 자리의 펜타토닉 음 (크롤러마다 음색)
     if is_dark():
         darkness.flash(leg.foot_x, leg.foot_y)        # 암흑: 디딘 자리가 잠깐 밝아짐
     # 발자국 = 지나간 길: 착지할 때 머리 자리를, 마지막 발자국에서 FOOTPRINT_GAP 이상 움직였으면 기록
