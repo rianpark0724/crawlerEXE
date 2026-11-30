@@ -149,11 +149,30 @@ class PageLayout:
         del self.items[start:]
         self.items.append(('icon', y, y + size, x, y, size, 'icons/%s.png' % name, color, fallback))
 
-    def hover(self, kind, x, y, w, h, start, overlay=None):
+    def hover(self, kind, x, y, w, h, start, overlay=None, r=None, pad=None, shine=None):
         # 크롤러 머리가 올라가면 반응하는 곳 (S20, 실제 웹의 마우스 호버처럼) — Page.draw_hovers가 그림
-        #   kind 'card'   주변이 옅게 밝아지는 카드: start부터 지금까지 그린 것들을 그 위에 다시 그림
+        #   kind 'card'   뒤에 옅은 바탕이 깔림(둥근 모서리 r, 여백 pad — 버튼은 r=0 회색 네모):
+        #                 start부터 지금까지 그린 것들을 그 위에 다시 그림. overlay는 그 위에 나타나는 것(⋮ 등)
         #   kind 'player' 플레이어: overlay(조작 줄 그리기 목록)가 아래에서 올라오며 나타남
-        self.hovers.append({'kind': kind, 'rect': (x, y, w, h), 'items': list(self.items[start:]), 'overlay': overlay or []})
+        #   kind 'link'   링크 카드: overlay(제목 밑줄)가 나타나고 shine(사진 자리 x, y, w, h)이 조금 밝아짐
+        self.hovers.append({'kind': kind, 'rect': (x, y, w, h), 'items': list(self.items[start:]), 'overlay': overlay or [],
+                            'r': config.HOVER_R if r is None else r, 'pad': config.HOVER_PAD if pad is None else pad,
+                            'shine': shine})
+
+    def underlines(self, start, color):
+        # start부터 그린 글·링크 조각 아래 밑줄 (호버 'link'의 overlay로 씀) — 같은 줄의 조각은 한 줄로 이어
+        # 2px로. 그리기 목록에는 넣지 않고 돌려줌
+        rows = {}                                   # 글줄 y → [왼쪽 x, 오른쪽 x]
+        for it in self.items[start:]:
+            if it[0] == 'text':
+                x, y, s, size, kind = it[3], it[4], it[5], it[6], it[7]
+            elif it[0] == 'link':
+                x, y, s, size, kind = it[3], it[4], it[5], it[6], 'ui'
+            else:
+                continue
+            row = rows.setdefault(y, [x, x])
+            row[0], row[1] = min(row[0], x), max(row[1], x + text_width(s, size, kind))
+        return [('line', y - 3, y, x0, y - 1, x1, y - 1, 2, color) for y, (x0, x1) in rows.items()]   # 링크 밑줄 자리에 겹쳐 굵게
 
     def text_mid(self, x, y_mid, s, size, kind, color):
         # 세로 가운데가 y_mid가 되게 글을 놓고, 글 폭을 돌려준다

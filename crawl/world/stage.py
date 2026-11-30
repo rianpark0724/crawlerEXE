@@ -294,9 +294,15 @@ class Page:
             if k <= 0.01 or y + h < bottom or y > top:
                 continue
             e = 1 - (1 - k) ** 3                          # 빨리 시작해 부드럽게 멈춤
-            if hv['kind'] == 'card':
-                p = config.HOVER_PAD
-                fill_round_rect(x - p, y - p - camera.y, w + 2 * p, h + 2 * p, config.HOVER_R, self.style.HOVER, e)
+            if hv['kind'] == 'link':                      # 링크 카드: 사진이 조금 밝아지고 제목에 밑줄
+                if hv['shine'] is not None:
+                    sx, sy, sw, sh = hv['shine']
+                    fill_rect(sx, sy - camera.y, sw, sh, (255, 255, 255), config.HOVER_SHINE * e)
+                for it in hv['overlay']:
+                    self.draw_item(it, camera, a, e)
+            elif hv['kind'] == 'card':
+                p = hv['pad']
+                fill_round_rect(x - p, y - p - camera.y, w + 2 * p, h + 2 * p, hv['r'], self.style.HOVER, e)
                 bg = tuple(int(b + (c - b) * e) for b, c in zip(self.style.BG, self.style.HOVER))
                 for it in hv['items']:
                     if it[0] == 'corners':

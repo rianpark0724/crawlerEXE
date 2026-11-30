@@ -785,6 +785,7 @@ HOVER_R = 12              # 카드 강조 바탕 모서리 반지름 (px)
 HOVER_RISE = 14           # 플레이어 조작 줄이 아래에서 올라오는 거리 (px)
 HOVER_SHADE_H = 90        # 플레이어 아래쪽 그늘 높이 (px)
 HOVER_SHADE_STEPS = 6     # 그늘을 몇 줄로 나눠 진하기를 바꿀지
+HOVER_SHINE = 0.12        # 링크 카드 사진이 밝아지는 정도 (흰색을 이만큼 덮음)
 
 START_SAFE_KINDS = ['deal']   # 사이트 첫 문서에도 남기는 것 (적이 아닌 보너스: 타임딜)
 PAGE_TRIAL_H = 100000     # 문서 높이를 재려고 한 번 배치해 보는 임시 높이

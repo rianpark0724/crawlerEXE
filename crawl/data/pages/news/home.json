@@ -1,0 +1,166 @@
+{
+  "title": "W·E·B 뉴스 홈",
+  "layout": "news",
+  "kind": "home",
+  "top_left": [
+    {
+      "title": "[[새벽 4시부터 줄 선다… 동네 빵집 '소금빵' 열풍 3년째]]",
+      "summary": "문 열기 두 시간 전부터 골목에 줄이 생긴다. 하루 300개만 굽는 가게도 오전 9시면 동난다.",
+      "image": "news/bakery_lead.png",
+      "time": "4시간 전",
+      "section": "문화"
+    },
+    {
+      "title": "[[주말 한파 온다… 일요일 아침 서울 영하 7도]]",
+      "summary": "기상청은 토요일 밤부터 찬 공기가 내려와 일요일 아침 기온이 크게 떨어진다고 예보했다.",
+      "image": "news/home_cold.png",
+      "time": "1시간 전",
+      "section": "날씨"
+    }
+  ],
+  "lead": {
+    "title": "[[프로야구 개막전 전 구장 매진… 응원가 '떼창' 돌아왔다]]",
+    "summary": "다섯 개 구장 10만 석이 모두 팔렸다. 관중석에서는 3년 만에 다 같이 부르는 응원가가 울려 퍼졌다.",
+    "image": "news/baseball_lead.png",
+    "live": true,
+    "time": "12분 전",
+    "section": "스포츠"
+  },
+  "top_right": [
+    {
+      "title": "[[지하철 2호선 막차, 다음 달부터 30분 늦춘다]]",
+      "summary": "금요일과 토요일 밤에만 시범 운행한다. 시는 석 달 동안 이용객 수를 보고 연장 여부를 정한다.",
+      "time": "2시간 전",
+      "section": "사회"
+    },
+    {
+      "title": "[[중고 거래 앱 '동네 인증' 강화… 위치 조작 막는다]]",
+      "summary": "거래할 때마다 위치를 다시 확인한다. 다른 동네 사람이 가짜로 인증하는 일이 늘었기 때문이다.",
+      "time": "5시간 전",
+      "section": "기술"
+    },
+    {
+      "title": "[[반려묘 1000만 시대… 고양이 보험 가입 1년 새 두 배]]",
+      "summary": "병원비 부담이 커지자 보험을 찾는 집사가 늘었다. 다만 나이가 많으면 가입이 어렵다.",
+      "time": "7시간 전",
+      "section": "생활"
+    }
+  ],
+  "row": [
+    {
+      "title": "[[전기요금 다음 달부터 kWh당 5원 오른다]]",
+      "summary": "4인 가구 기준 한 달에 1,500원쯤 더 낸다.",
+      "image": "news/home_bill.png",
+      "time": "3시간 전",
+      "section": "비즈니스"
+    },
+    {
+      "title": "[[수능 영어 '킬러 문항' 빠진다… 학원가 술렁]]",
+      "summary": "교육부는 교과서 밖 지문을 내지 않겠다고 밝혔다.",
+      "image": "news/home_exam.png",
+      "time": "6시간 전",
+      "section": "교육"
+    },
+    {
+      "title": "[[한강 야외 수영장 개장 첫 주말 3만 명 몰려]]",
+      "summary": "때 이른 더위에 아침부터 입장 줄이 길게 늘어섰다.",
+      "image": "news/home_pool.png",
+      "time": "9시간 전",
+      "section": "사회"
+    },
+    {
+      "title": "[[웹페이지 곳곳서 '다리 달린 사각형' 목격 잇따라… 정체는 여전히 미궁]]",
+      "summary": "링크 글자만 골라 먹고 사라진다는 제보가 이어지고 있다.",
+      "image": "news/sighting_lead.png",
+      "time": "11시간 전",
+      "section": "기술"
+    }
+  ],
+  "watch_title": "꼭 볼 영상",
+  "watch": [
+    {
+      "title": "[[1분 만에 보는 이번 주 날씨]]",
+      "summary": "주말 한파부터 다음 주 미세먼지까지.",
+      "image": "news/home_v_weather.png",
+      "video": true,
+      "section": "날씨"
+    },
+    {
+      "title": "[[출근길 버스 전용차로 단속 현장 가 보니]]",
+      "summary": "단속 카메라가 늘자 끼어들기가 절반으로 줄었다.",
+      "image": "news/home_v_bus.png",
+      "video": true,
+      "section": "사회"
+    },
+    {
+      "title": "[[50년 된 재래시장의 마지막 장날]]",
+      "summary": "다음 달 재개발로 문을 닫는 시장 상인들을 만났다.",
+      "image": "news/home_v_market.png",
+      "video": true,
+      "section": "문화"
+    },
+    {
+      "title": "[[로봇이 내린 커피, 사람이 내린 커피와 비교해 봤다]]",
+      "summary": "눈 가리고 마셔 본 결과는 의외였다.",
+      "image": "news/home_v_robot.png",
+      "video": true,
+      "section": "기술"
+    }
+  ],
+  "sections": [
+    {
+      "name": "여행",
+      "stories": [
+        {
+          "title": "[[제주 올레길 새 코스 열려… 바다 보며 걷는 12km]]",
+          "summary": "해안 절벽을 따라 걷는 새 길이 생겼다. 걷는 데 네 시간쯤 걸린다.",
+          "image": "news/home_jeju.png",
+          "time": "1일 전",
+          "section": "여행"
+        },
+        {
+          "title": "[[비행기 기내 수하물 무게 기준 바뀐다]]",
+          "summary": "국내선도 7kg을 넘으면 따로 돈을 내야 한다.",
+          "time": "1일 전",
+          "section": "여행"
+        },
+        {
+          "title": "[[올봄 벚꽃 예년보다 일주일 빨리 핀다]]",
+          "summary": "서울은 4월 첫 주에 절정을 맞을 것으로 보인다.",
+          "time": "2일 전",
+          "section": "여행"
+        },
+        {
+          "title": "[[캠핑장 예약 전쟁… 열리자마자 30초 만에 마감]]",
+          "summary": "인기 캠핑장은 매크로 예약을 막는 장치를 들였다.",
+          "time": "2일 전",
+          "section": "여행"
+        }
+      ]
+    },
+    {
+      "name": "건강",
+      "stories": [
+        {
+          "title": "[[하루 7천 보면 충분… '만 보' 안 걸어도 된다]]",
+          "summary": "여러 연구를 모아 보니 7천 보부터 효과가 크게 늘지 않았다.",
+          "image": "news/home_walk.png",
+          "time": "3일 전",
+          "section": "건강"
+        },
+        {
+          "title": "[[잠들기 전 휴대폰 30분 줄였더니]]",
+          "summary": "참가자 절반이 더 빨리 잠들었다고 답했다.",
+          "time": "3일 전",
+          "section": "건강"
+        },
+        {
+          "title": "[[환절기 감기 환자 늘어… 손 씻기 다시 강조]]",
+          "summary": "병원 외래 환자가 한 주 만에 20% 늘었다.",
+          "time": "4일 전",
+          "section": "건강"
+        }
+      ]
+    }
+  ]
+}
