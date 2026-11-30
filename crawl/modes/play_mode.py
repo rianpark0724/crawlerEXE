@@ -75,6 +75,7 @@ next_doc = None               # 이번 프레임에 다 채운 칸 (할 일, 칸
 opening = None                # 새 창이 열리는 중: {'action', 'name'(창 제목), 'url', 'rect'(시작 칸, 월드), 'color', 't'}
 checkpoint = None             # 지금 사이트에 들어올 때의 {몸, 데이터, 저장 조각} — 죽으면 여기서 다시
 stage_order = config.STAGE_ORDER   # 이번 판의 사이트 순서 (데모 판이면 DEMO_ORDER)
+boss_phase0 = [1]                    # 보스가 시작하는 페이즈 (보스 데모면 BOSS_DEMO_PHASE)
 wiz_seen = [False]            # 설치 마법사 준비 창(로딩)은 처음 한 번만
 wiz = None                    # 크롤러 설치 마법사 상태 (crawl://install에 있는 동안) — 아래 open_install
 crawler_kind = 'box'          # 이번 판의 크롤러 종류 ('box' 사각형 / 'tri' 삼각형 / 'orb' 원형) — python main.py tri
@@ -130,8 +131,12 @@ def init(start='home', kind=None):
     if start == 'demo':                             # 데모 판: 사이트마다 바로 넘어가는 짧은 경로 (python main.py demo)
         stage_order = config.DEMO_ORDER
         start = stage_order[0]
+    elif start == 'bossdemo':                       # 보스 데모: 짧은 404(어둠) → 가로채기 → 3페이즈 보스 (python main.py bossdemo)
+        stage_order = config.BOSS_DEMO_ORDER
+        start = stage_order[0]
     elif start in config.STAGE_ORDER or start == 'home':
         stage_order = config.STAGE_ORDER
+    boss_phase0[0] = config.BOSS_DEMO_PHASE if stage_order is config.BOSS_DEMO_ORDER else 1
     if start == 'home':
         open_home()
     else:
@@ -294,6 +299,9 @@ def open_doc(title):
             counts = {k: n for k, n in counts.items() if k in config.START_SAFE_KINDS}
             setup = {}
         pages[title].enemies = place_enemies(pages[title], counts)
+        for e in pages[title].enemies:
+            if isinstance(e, VaccineCore):
+                e.phase = boss_phase0[0]              # 보스 데모: 3페이즈부터
         pages[title].enemies += place_walls(pages[title], setup.get('protect', 0))   # 보호된 문단
         for beam in setup.get('beams', []):         # 새로 고침 띠 (주기·어긋남은 문서 설정)
             pages[title].enemies.append(RefreshBand(beam.get('period', config.BAND_PERIOD), beam.get('offset', 0.0)))
@@ -390,7 +398,7 @@ def update_final():
         total = grinder.total(final_time)
         grade = grinder.grade(final_time)[0]
         sound.play('clear')                           # 최종 점수·등급 쾅
-        if not save.dev_unlock[0]:
+        if not save.dev_unlock[0] and stage_order is not config.BOSS_DEMO_ORDER:   # 보스 데모 점수는 기록 안 함
             grinder.best, new = save.record_run(crawler_kind, total, final_time, grade)   # 최고 기록·등급·해금 저장
             grinder.unlocks = list(site_unlocks) + new                # 마지막 사이트(메일)를 넘겨 해금된 것도 함께
     if final_time is not None:

@@ -15,6 +15,7 @@ pip install pico2d
 python main.py
 ```
 - `python main.py demo` — 1분짜리 짧은 경로 (시연용)
+- `python main.py bossdemo` — 보스 데모: 짧은 404(어둠)에서 시작해 키워드를 밟으면 바로 가로채기 → **3페이즈 거대 백신** (과부하 한 번이면 격파, 기록은 안 남김)
 - `python main.py news tri` — 개발용: 사이트(`wiki` `news` `shop` `video` `mail` `404` `core`)부터, 크롤러(`box` `tri` `orb`)로
 
 ### exe 빌드 (Windows)
@@ -22,7 +23,7 @@ python main.py
 pip install pyinstaller
 python tools/build_exe.py
 ```
-`dist/CRAWL/CRAWL.exe`(같은 폴더의 `_internal`과 함께)와 묶음 `dist/CRAWL.zip`이 생긴다. 파이썬 없이 zip을 풀고 `CRAWL.exe`를 실행하면 되고, 저장은 exe 옆 `save.json`에 된다. 글꼴은 Windows의 맑은 고딕을 쓴다.
+`dist/CRAWL/CRAWL.exe`(같은 폴더의 `_internal`과 함께)와 묶음 `dist/CRAWL.zip`이 생긴다. `python tools/build_exe.py demo`는 보스 데모로 시작하는 `dist/CRAWL_DEMO/CRAWL_DEMO.exe`·`dist/CRAWL_DEMO.zip`. 파이썬 없이 zip을 풀고 `CRAWL.exe`를 실행하면 되고, 저장은 exe 옆 `save.json`에 된다. 글꼴은 Windows의 맑은 고딕을 쓴다.
 
 ## 조작
 모든 상호작용은 크롤러로 한다 — 메뉴도 버튼 대신 **글자를 밟아 먹고 갉아서** 고른다.

@@ -1,0 +1,22 @@
+{
+  "id": "demo_404",
+  "name": "404 (데모)",
+  "url": "/404/",
+  "layout": "wiki",
+  "pages_dir": "404",
+  "start": "404 Not Found",
+  "targets": [
+    {
+      "page": "404 Not Found",
+      "keyword": "출구",
+      "slot": 0
+    }
+  ],
+  "min_pages": 1,
+  "min_hops": 0,
+  "page_quota": 1,
+  "par_time": 90,
+  "dark": true,
+  "darkness": true,
+  "pages": {}
+}
