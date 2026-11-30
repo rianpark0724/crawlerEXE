@@ -276,7 +276,10 @@ class Vaccine:
                                   VAC_GLASS, 0.25 / k * alpha)
         c, s = math.cos(a), math.sin(a)
         L = config.VAC_LEN
-        # 몸통(유리) + 안의 초록 약 + 뒤쪽 밀대 + 앞쪽 바늘
+        # 몸통(유리) + 안의 초록 약 + 뒤쪽 밀대 + 앞쪽 바늘 — 어두운 윤곽을 먼저 깔아 흰 바탕에서도 보이게 (S20)
+        fill_rect_rotated(sx, sy, L * 0.55 + 4, 16, a, (40, 48, 60), 0.6 * alpha)
+        fill_rect_rotated(sx - c * L * 0.3, sy - s * L * 0.3, 7, 19, a, (40, 48, 60), 0.6 * alpha)
+        draw_line(sx + c * L * 0.28, sy + s * L * 0.28, sx + c * L / 2, sy + s * L / 2, 4, (40, 48, 60), 0.6 * alpha)
         fill_rect_rotated(sx, sy, L * 0.55, 12, a, VAC_GLASS, 0.9 * alpha)
         fill_rect_rotated(sx + c * 3, sy + s * 3, L * 0.4, 7, a, VAC_LIQUID, alpha)
         bx, by = sx - c * L * 0.3, sy - s * L * 0.3

@@ -74,7 +74,7 @@ class RefreshBand:
         fill_rect(0, sy - h / 2, config.SCREEN_W, h, config.WIKI_LINK, 0.25)
         for ly in range(int(sy - h / 2), int(sy + h / 2), 3):
             fill_rect(0, ly, config.SCREEN_W, 1, config.WIKI_LINK, 0.25)
-        fill_rect(0, sy + h / 2, config.SCREEN_W, 2, config.COLOR_WHITE, 0.7)
+        fill_rect(0, sy + h / 2, config.SCREEN_W, 2, config.WIKI_TEXT, 0.7)        # 글색 (화이트 모드에선 진하게 — S20)
         fill_rect(0, sy - h / 2 - 2, config.SCREEN_W, 2, config.WIKI_LINK, 0.7)
 
 

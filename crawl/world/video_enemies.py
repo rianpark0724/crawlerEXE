@@ -5,6 +5,8 @@ import random
 
 import config
 import sound
+from world import theme
+LIKE_LIGHT = (232, 40, 80)       # 화이트 모드의 더블탭 하트
 from ui.draw import draw_icon, fill_rect, draw_rect, draw_line, draw_circle, fill_circle, draw_static_text, text_width, get_image
 
 YELLOW = (255, 204, 0)       # 광고 구간 표시 (유튜브 광고 노란 막대)
@@ -358,7 +360,7 @@ class Buffering:
             a = self.spin * 6 - i * math.pi / 4
             fill_circle(sx + math.cos(a) * 26 * k, sy + math.sin(a) * 26 * k, 4 * k, (240, 240, 240), 1 - i / 9)
         if self.state == 'hold':
-            draw_static_text(sx - text_width('버퍼링 중...', 12) / 2, sy - 50, '버퍼링 중...', 12, (220, 220, 220))
+            draw_static_text(sx - text_width('버퍼링 중...', 12) / 2, sy - 50, '버퍼링 중...', 12, config.WIKI_TEXT)   # 페이지 위 글 (모드 글색)
 
 
 class Heart:
@@ -380,17 +382,18 @@ class Heart:
     def draw(self, camera):
         sx, sy = self.x, self.y - camera.y
         r = config.LIKE_R
+        ink = LIKE_LIGHT if theme.light() else (255, 255, 255)        # 흰 하트는 흰 바탕에서 안 보임 → 화이트 모드는 분홍빛 빨강 (S20)
         if self.state == 'warn':
             k = 1 - self.t / config.LIKE_WARN                 # 고리가 하트 크기까지 줄어듦
-            draw_circle(sx, sy, r + 40 * k, 2, (255, 255, 255), 0.5 + 0.5 * (1 - k))
-            draw_heart(sx, sy, 8 + 6 * (1 - k), (255, 255, 255), 0.7)
+            draw_circle(sx, sy, r + 40 * k, 2, ink, 0.5 + 0.5 * (1 - k))
+            draw_heart(sx, sy, 8 + 6 * (1 - k), ink, 0.7)
             return
         if self.state == 'pop':
             k = self.t / config.LIKE_POP
-            draw_heart(sx, sy, r * (0.6 + 0.6 * k), (255, 255, 255), 1.0)
+            draw_heart(sx, sy, r * (0.6 + 0.6 * k), ink, 1.0)
             return
         k = self.t / config.LIKE_FADE                         # 위로 떠오르며 흐려짐
-        draw_heart(sx, sy + 30 * k, r * 1.2, (255, 255, 255), 1 - k)
+        draw_heart(sx, sy + 30 * k, r * 1.2, ink, 1 - k)
 
 
 def draw_heart(x, y, size, color, alpha):
@@ -505,7 +508,7 @@ class SubscribeButton:
             draw_circle(self.tx, self.ty - camera.y, config.SUB_R, 2, config.COLOR_RED, k)
         fill_rect(sx - w * 0.4, sy - 6, w * 0.8, 10, (0, 0, 0), 0.35)   # 그림자
         if self.state == 'slam':
-            draw_circle(sx, sy, config.SUB_R, 3, (255, 255, 255), self.t / config.SUB_SLAM)
+            draw_circle(sx, sy, config.SUB_R, 3, config.WIKI_TEXT, self.t / config.SUB_SLAM)   # 쾅 고리 (모드 글색)
         by = sy + self.z
         squash = 1.25 if self.state == 'slam' else 1.0
         fill_rect(sx - w * squash / 2, by - h / 2 / squash, w * squash, h / squash, (255, 0, 51))
