@@ -599,8 +599,25 @@ BOSS_SPREAD = 16          # 퍼뜨리기(자물쇠 고리) 탄 수 — 페이즈
 SPREAD_GAP = (1.0, 0.8, 0.62)   # 노드 쪽 틈 너비 (라디안, 페이즈 1·2·3) — 좁아질수록 정확히 길을 타야 함
 BOSS_BURST = 3            # 페이즈 2+: 크롤러를 노린 연사 수
 BOSS_BURST_GAP = 0.3      # 연사 간격 (초)
-BOSS_SPIRAL_TURN = 1.4    # 페이즈 3: 나선이 도는 빠르기 (rad/s)
-BOSS_SPIRAL_GAP = 0.32    # 나선 탄 간격 (초)
+BOSS_HOVER = 9            # 보스가 떠서 위아래로 출렁이는 폭 (px) — 가만히 있어도 둥실 (입체감)
+BOSS_SWAY = 5             # 둥실 떠 있을 때 좌우로 흔들리는 폭 (px)
+BOSS_SLAB = 14            # 마름모 방패의 두께 (아래로 보이는 옆면, px)
+BOSS_RING_TILT = 1.15     # 둘레 고리가 기운 각도 (rad) — 대각으로 도는 원 두 개
+BOSS_TRAIL_LIFE = 0.5     # 움직일 때 잔상이 남는 시간 (초)
+BOSS_TRAIL_SPEED = 20     # 이보다 빨리 움직이면 잔상을 남김 (px/s)
+BOSS_TRAIL_GAP = 0.045    # 잔상 간격 (초)
+BOSS_JELLY = (260, 9)     # 몸 출렁임 용수철 (단단함, 감쇠) — 맞거나 쏠 때 탱글
+EYE_SPRING = (210, 11)    # 눈동자 용수철 (단단함, 감쇠) — 크롤러를 쫓다 지나쳐 되돌아오는 쫀득함
+EYE_LOOK = 0.26           # 눈의 흰 갈림선이 움직이는 최대 거리 (몸 반지름 배수)
+ORB_SPRING = (55, 8)      # 공전체 하나하나가 제 궤도 자리를 따라가는 용수철 (단단함, 감쇠) — 보스가 움직이면 뒤처져 따라옴
+ORB_FOLLOW = 2.2          # 궤도면이 바라보는(움직이는) 방향으로 돌아가는 빠르기 (매 초 남은 각의 배수)
+ORB_SCATTER = (150, 320)  # 대열이 흩어질 때 공전체가 튀어 나가는 속도 (px/s)
+ORB_TILT = (0.7, 1.35)    # 새 궤도를 만들 때 고리가 기우는 각 (rad, 무작위)
+ORB_REFORM_TURN = 1.2     # 바라보는 방향이 이만큼(rad) 바뀌면 대열을 흩고 새 궤도
+ORB_REFORM_GAP = 1.5      # 새 궤도를 만든 뒤 다시 만들 수 있기까지 (초)
+EYE_BLINK = 0.16          # 깜빡임 시간 (초)
+EYE_BLINK_GAP = (2.0, 4.5)   # 깜빡임 간격 (초, 무작위)
+INTRO_RETRY_SPEED = 2.5   # 다시 크롤링으로 보스를 다시 할 때 등장 연출 빠르기 (배)
 BOSS_SPEEDUP = 0.25       # 페이즈마다 탄 속도 +25%
 BOSSCAM_ZOOM = 1.08       # 보스 카메라 기본 배율 — 살짝 당겨 두어 초점 이동·흔들림 여백
 BOSSCAM_CHARGE_ZOOM = 1.17   # 레이저 기를 모으는 동안 점점 이 배율까지 다가감
@@ -626,7 +643,7 @@ BOSS_PANEL_Y = 12         # 보스 패널(이름·보호 단계) 화면 y — �
 BOSS_FLASH = 0.3          # 코어가 하얗게 번쩍이는 시간 (초)
 BOSS_ATTACKS = [['spread', 'beam'],                               # 페이즈 1 — 차례로 하나씩
                 ['spread', 'beam', 'burst', 'zone'],              # 페이즈 2
-                ['spread', 'vaccine', 'beam', 'zone', 'burst']]   # 페이즈 3 (+ 회전 나선이 계속)
+                ['spread', 'vaccine', 'beam', 'zone', 'burst']]   # 페이즈 3
 BEAM_AIM = 1.3            # 조준 레이저: 조준점이 크롤러를 따라오는 시간 (초)
 BEAM_FOLLOW = 3.0         # 조준점이 따라오는 빠르기 (매 초 남은 거리의 이 배수)
 BEAM_LOCK = 0.45          # 잠김 — 조준점 멈춤, 가는 선 깜빡임 (초): 이때 비키면 피함

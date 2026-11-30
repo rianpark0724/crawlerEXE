@@ -73,6 +73,15 @@ def draw_glow(x, y, r, color, alpha=1.0):
     draw_round(glow_tex, x, y, r, color, alpha)
 
 
+def fill_ellipse(x, y, rx, ry, color, alpha=1.0):
+    # 납작한 원 (바닥 그림자 등) — 둥근 텍스처를 가로 rx·세로 ry로 늘려 한 번에
+    if rx < 1 or ry < 1 or alpha <= 0:
+        return
+    SDL_SetTextureColorMod(disc_tex, *color)
+    SDL_SetTextureAlphaMod(disc_tex, int(255 * min(1.0, alpha)))
+    SDL_RenderCopy(p2d.renderer, disc_tex, None, SDL_Rect(int(x - rx), int(config.SCREEN_H - 1 - (y + ry)), int(rx * 2), int(ry * 2)))
+
+
 def fill_disc(x, y, r, color, alpha=1.0):
     # 꽉 찬 원 (그림자 등 큰 원) — fill_circle과 같은 모양을 텍스처 한 장으로
     draw_round(disc_tex, x, y, r, color, alpha)

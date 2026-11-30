@@ -189,6 +189,9 @@ def restart_site():
     ingest = Ingest()
     ingest.stored = list(checkpoint['stored'])
     enter_site(site['id'])
+    boss = boss_here()
+    if boss is not None and boss.intro is not None:
+        boss.intro_speed = config.INTRO_RETRY_SPEED   # 보스 다시 하기: 등장 연출을 빠르게
 
 
 def next_site():
@@ -321,6 +324,11 @@ def open_doc(title):
     if boss is not None and boss.hidden:
         boss.come_back()                              # 추격을 마치고 돌아옴: 코어가 다시 조립됨
         history.clear()
+        healed = body.heal_legs()                     # 어둠 추격을 통과한 보상: 다리만 잘린 마디에 다리가 다시 자람 (S19)
+        if healed:
+            head = body.segs[0]
+            messages.append([head.x, head.y + 30, '다리 회복 +%d' % healed, 0.0])
+            sound.play('grow')
     if page.trail and history and history[-1] == site['start']:
         history.clear()                               # 추격 첫 페이지: '뒤로'로 아레나에 돌아가지 못하게
     if purge is not None:

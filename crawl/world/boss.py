@@ -1,7 +1,8 @@
 # 보스 — 거대 백신 (PRD 15장, S16-3). crawl://antivirus.core 아레나(한 화면) 가운데의 백신 코어.
 # 코어는 BOSS_FIRE초마다 페이즈별 공격 목록(config.BOSS_ATTACKS)을 차례로 하나씩 쓴다. 모든 공격은 경고가 먼저:
 #   spread 퍼뜨리기(쏠 방향 빨간 선) · burst 조준 연사(코어 앞 주황 화살) · beam 조준 레이저(조준점이 따라오다 잠김 → 빔)
-#   zone 격리 구역(크롤러 자리에 줄어드는 고리 → 펑) · vaccine 백신 프로그램 소환(흔들리다 멈춰 떨고 찌름) · 페이즈 3은 회전 나선이 계속
+#   zone 격리 구역(크롤러 자리에 줄어드는 고리 → 펑) · vaccine 백신 프로그램 소환(흔들리다 멈춰 떨고 찌름)
+#   (페이즈 3의 회전 나선은 너무 어려워 S19에서 뺐다)
 # 페이즈가 오를수록 공격이 늘고 탄이 빨라진다. 지금 페이즈는 화면 아래 패널(보스 이름 + 보호 단계 칸)에.
 # 코어 몸통은 벽 (머리가 들어가지 못함).
 # 과부하 (S16-4): 아레나 곳곳에 원형 구멍(Portal)이 생겨 커지고, 구멍 안에는 지나온 사이트의 진짜 페이지가 보인다.
@@ -14,7 +15,7 @@ import random
 
 import config
 import sound
-from ui.draw import (fill_rect, draw_rect, draw_line, draw_circle, fill_circle, fill_rect_rotated, draw_rect_rotated,
+from ui.draw import (fill_rect, draw_rect, draw_line, draw_circle, fill_circle, fill_rect_rotated, draw_rect_rotated, fill_ellipse,
                      draw_static_text, text_width, blend_add, new_canvas, render_into, draw_disc, draw_glow, fill_disc)
 from world.page_layout import PageLayout
 
@@ -54,6 +55,11 @@ def traces():
     if TRACES is None:
         TRACES = make_traces()
     return TRACES
+
+
+def wrap(a):
+    # 각도를 −π ~ π로 (두 방향의 차이를 짧은 쪽으로 재기)
+    return (a + math.pi) % (2 * math.pi) - math.pi
 
 
 class CoreLayout(PageLayout):
@@ -111,7 +117,6 @@ class Shot:
     # 격리 탄 하나. 종류마다 생김새·움직임이 달라 한눈에 구분됨:
     #   'lock'  퍼뜨리기 — 흰 자물쇠. 코어에서 SHOT_TURN_R까지 나가며 느려지고 → 멈칫 → 코어로 빨려 돌아옴 (부메랑)
     #   'pill'  조준 연사 — 흰·빨강 캡슐, 곧게
-    #   'shard' 회전 나선 — 작은 빨간 마름모 조각, 곧게
     def __init__(self, x, y, angle, speed, kind='pill', core=None):
         self.x, self.y = x, y
         self.angle, self.speed, self.kind = angle, speed, kind
@@ -161,10 +166,6 @@ class Shot:
             draw_circle(sx, sy + r * 0.55, r * 0.6, 2, body)
             fill_rect(sx - r * 0.95, sy - r * 0.9, r * 1.9, r * 1.4, body)
             fill_rect(sx - 1.5, sy - r * 0.55, 3, r * 0.6, RED if not flash else WHITE)
-            return
-        if self.kind == 'shard':
-            fill_rect_rotated(sx, sy, r * 1.3, r * 1.3, math.pi / 4 + self.angle, RED)
-            fill_rect_rotated(sx, sy, r * 0.6, r * 0.6, math.pi / 4 + self.angle, WHITE)
             return
         fill_rect_rotated(sx, sy, r * 2.6, r * 1.5, self.angle, WHITE)       # 캡슐: 흰 몸 + 빨간 반쪽 (앞쪽)
         fill_rect_rotated(sx + math.cos(self.angle) * r * 0.65, sy + math.sin(self.angle) * r * 0.65,
@@ -316,8 +317,6 @@ class VaccineCore:
         self.zones = []                      # 격리 구역 [[x, y, 지난 시간], ...]
         self.vaccines = []                   # 소환한 백신 프로그램 (shop_enemies.Vaccine 재사용) [[백신, 남은 시간], ...]
         self.spin = 0.0
-        self.spiral = 0.0                    # 페이즈 3: 나선 각도
-        self.spiral_t = 0.0
         self.head = (x, y - 200)
         self.flash = 0.0                     # 맞거나 과부하일 때 하얗게 (S16-4)
         self.cam = [x, y, config.BOSSCAM_ZOOM]   # 카메라 초점 (월드)·배율 — 부드럽게 따라감
@@ -343,6 +342,23 @@ class VaccineCore:
         self.debris = []                     # 격파 조각 [x, y, vx, vy, 각도, 크기, 색]
         self.hit_sparks = []                 # 피격 불꽃 [x, y, vx, vy, 지난 시간]
         self.intro = 0.0                     # 등장 연출 지난 시간 (어둠 → 불이 들어옴 → 이름) — 끝나면 None
+        self.intro_speed = 1.0               # 등장 연출 빠르기 (다시 크롤링이면 INTRO_RETRY_SPEED)
+        # 입체감·생동감 (S19): 잔상 · 몸 출렁임 · 눈동자 용수철 · 깜빡임
+        self.trail = []                      # 잔상 [x, y, 지난 시간]
+        self.trail_t = 0.0
+        self.prev = (x, y)
+        self.jelly = [0.0, 0.0]              # 몸 크기 출렁임 [값, 속도] — 0이면 원래 크기
+        self.pupil = [0.0, 0.0, 0.0, 0.0]    # 눈의 흰 갈림선이 만나는 점 [dx, dy, vx, vy] (코어 가운데에서) — 크롤러 쪽을 봄
+        # 공전체 (S19): 고리 두 개의 마디 하나하나가 제 궤도 자리를 용수철로 따라감 → 보스가 움직이면 뒤처지고,
+        # 바라보는 방향이 크게 바뀌거나 새로 움직이기 시작하면 대열이 흩어졌다 새 궤도로 모임
+        self.orbs = None                     # [[x, y, vx, vy, 단단함 배율], ...] (월드 좌표) — 처음 update에서 만듦
+        self.rings = [{'tilt': config.BOSS_RING_TILT, 'tilt_to': config.BOSS_RING_TILT, 'phi': math.pi / 4, 'dir': 1},
+                      {'tilt': config.BOSS_RING_TILT * 0.9, 'tilt_to': config.BOSS_RING_TILT * 0.9, 'phi': -math.pi / 4, 'dir': -1}]
+        self.face = 0.0                      # 바라보는 방향 (움직이면 움직이는 쪽, 멈춰 있으면 크롤러 쪽)
+        self.formed_face = 0.0               # 지금 궤도를 만들 때의 바라보는 방향
+        self.reform_t = 0.0
+        self.blink = 0.0                     # 깜빡이는 중이면 남은 시간
+        self.blink_t = random.uniform(*config.EYE_BLINK_GAP)
 
     @classmethod
     def place(cls, page, others):
@@ -388,8 +404,9 @@ class VaccineCore:
             sp[4] += dt
         self.hit_sparks = [sp for sp in self.hit_sparks if sp[4] < config.HIT_SPARK_LIFE]
         self.quake *= max(0.0, 1 - config.BOSSCAM_QUAKE_DECAY * dt)          # 흔들림이 잦아듦
+        self.update_alive(dt)
         if self.intro is not None:
-            self.update_intro(dt)                                       # 등장 연출: 공격·구멍·움직임 없음
+            self.update_intro(dt * self.intro_speed)                    # 등장 연출: 공격·구멍·움직임 없음
             return
         if self.escape is not None or self.hidden or self.dying is not None:
             self.update_cinematic(dt)                                   # 도망·숨음·격파 중: 공격·구멍 없음
@@ -422,19 +439,101 @@ class VaccineCore:
                 self.burst.pop(0)
                 self.fire(math.atan2(self.head[1] - self.y, self.head[0] - self.x), kind='pill')
                 sound.play('shoot', 0.7)
-        if self.phase >= 3:                                          # 회전 나선: 두 갈래가 돌며 계속 뿜음
-            self.spiral += config.BOSS_SPIRAL_TURN * dt
-            self.spiral_t -= dt
-            if self.spiral_t <= 0:
-                self.spiral_t = config.BOSS_SPIRAL_GAP
-                for k in (0, math.pi):
-                    self.fire(self.spiral + k, 0.7, kind='shard')
         self.timer -= dt
         if self.timer <= 0:
             self.timer = config.BOSS_FIRE / (1 + 0.2 * (self.phase - 1))
             attacks = config.BOSS_ATTACKS[self.phase - 1]
             self.attack(attacks[self.turn % len(attacks)])
             self.turn += 1
+
+    def update_alive(self, dt):
+        # 입체감·생동감: 잔상 기록, 몸 출렁임 용수철, 눈동자 용수철(크롤러 쪽을 쫓다 지나쳐 되돌아옴), 깜빡임
+        if dt <= 0:
+            return
+        speed = math.hypot(self.x - self.prev[0], self.y - self.prev[1]) / dt
+        self.prev = (self.x, self.y)
+        self.trail_t -= dt
+        if speed > config.BOSS_TRAIL_SPEED and self.trail_t <= 0:
+            self.trail_t = config.BOSS_TRAIL_GAP
+            self.trail.append([self.x, self.y, 0.0])
+        for t in self.trail:
+            t[2] += dt
+        self.trail = [t for t in self.trail if t[2] < config.BOSS_TRAIL_LIFE]
+        k, d = config.BOSS_JELLY                                          # 용수철: 가속 = −단단함·값 − 감쇠·속도
+        self.jelly[1] += (-k * self.jelly[0] - d * self.jelly[1]) * dt
+        self.jelly[0] += self.jelly[1] * dt
+        hx, hy = self.head
+        dist = math.hypot(hx - self.x, hy - self.y) or 1.0
+        reach = config.BOSS_R * config.EYE_LOOK * min(1.0, dist / 300)
+        tx, ty = (hx - self.x) / dist * reach, (hy - self.y) / dist * reach   # 눈동자가 가려는 자리 (크롤러 쪽)
+        p = self.pupil
+        k, d = config.EYE_SPRING
+        p[2] += (k * (tx - p[0]) - d * p[2]) * dt
+        p[3] += (k * (ty - p[1]) - d * p[3]) * dt
+        p[0] += p[2] * dt
+        p[1] += p[3] * dt
+        self.update_orbs(dt, speed)
+        self.blink = max(0.0, self.blink - dt)
+        self.blink_t -= dt
+        if self.blink_t <= 0:
+            self.blink = config.EYE_BLINK
+            self.blink_t = random.uniform(*config.EYE_BLINK_GAP)
+
+    RING_N = (12, 9)                         # 고리마다 공전체 수 (안쪽 흰·빨강, 바깥 파랑)
+
+    def orb_targets(self):
+        # 공전체마다 가야 할 궤도 자리 [(월드 x, y, 깊이, 방향)] — 고리 두 개를 지금 기울기·방향으로
+        r = config.BOSS_R
+        scale = 1 + self.jelly[0]
+        spin = self.spin * (0.6 + 0.3 * self.phase)
+        out = []
+        for g, (R, n, sp) in enumerate(((r + 32, 12, 1.0), (r + 56, 9, 0.8))):
+            ring = self.rings[g]
+            for dx, dy, z, ang in self.ring(R * scale, ring['tilt'], ring['phi'], spin * sp * ring['dir'], n):
+                out.append((self.x + dx, self.y + dy, z, ang))
+        return out
+
+    def update_orbs(self, dt, speed):
+        # 바라보는 방향: 움직이는 중이면 움직이는 쪽, 아니면 크롤러 쪽. 궤도면은 그 방향을 따라 천천히 돌아감
+        if speed > config.BOSS_TRAIL_SPEED:
+            want = math.atan2(self.goal[1] - self.y, self.goal[0] - self.x)
+        else:
+            want = math.atan2(self.head[1] - self.y, self.head[0] - self.x)
+        self.face += wrap(want - self.face) * min(1.0, 3 * dt)
+        follow = min(1.0, config.ORB_FOLLOW * dt)
+        for g, ring in enumerate(self.rings):
+            to = self.face + (math.pi / 2 if g == 0 else 0.0)                 # 안쪽 고리는 바라보는 쪽에 가로로, 바깥 고리는 세로로
+            ring['phi'] += wrap(to - ring['phi']) * follow
+            ring['tilt'] += (ring['tilt_to'] - ring['tilt']) * follow
+        self.reform_t -= dt
+        if self.reform_t <= 0 and abs(wrap(self.face - self.formed_face)) > config.ORB_REFORM_TURN:
+            self.reform()                                                     # 크게 돌아봄: 대열을 흩고 새 궤도
+        targets = self.orb_targets()
+        if self.orbs is None:
+            self.orbs = [[x, y, 0.0, 0.0, random.uniform(0.7, 1.3)] for x, y, z, a in targets]
+        k, d = config.ORB_SPRING
+        for o, (tx, ty, z, a) in zip(self.orbs, targets):
+            o[2] += (k * o[4] * (tx - o[0]) - d * o[2]) * dt              # 공전체마다 단단함이 달라 흩어졌다 모이는 순서가 다름
+            o[3] += (k * o[4] * (ty - o[1]) - d * o[3]) * dt
+            o[0] += o[2] * dt
+            o[1] += o[3] * dt
+
+    def reform(self):
+        # 대열이 흩어지고 새 궤도: 공전체가 사방으로 튀고, 고리는 새 기울기·새 회전 방향으로
+        self.reform_t = config.ORB_REFORM_GAP
+        self.formed_face = self.face
+        for ring in self.rings:
+            ring['tilt_to'] = random.uniform(*config.ORB_TILT)
+            ring['dir'] = random.choice((-1, 1))
+        for o in self.orbs or []:
+            a = random.uniform(0, 2 * math.pi)
+            v = random.uniform(*config.ORB_SCATTER)
+            o[2] += math.cos(a) * v
+            o[3] += math.sin(a) * v
+
+    def wobble(self, power):
+        # 몸이 탱글하게 출렁임 (맞음·쏨)
+        self.jelly[1] += power
 
     def update_intro(self, dt):
         before = self.intro
@@ -518,6 +617,8 @@ class VaccineCore:
             a = random.uniform(0, 2 * math.pi)
             k = random.uniform(0.4, 1.0)
             self.goal = (self.home[0] + math.cos(a) * config.BOSS_ROAM[0] * k, self.home[1] + math.sin(a) * config.BOSS_ROAM[1] * k)
+            if self.reform_t <= 0:
+                self.reform()                                        # 새로 움직이기 시작: 공전체 대열이 흩어졌다 새 궤도로
         k = min(1.0, config.BOSS_GLIDE * dt)
         self.x += (self.goal[0] - self.x) * k
         self.y += (self.goal[1] - self.y) * k
@@ -675,6 +776,8 @@ class VaccineCore:
     def hit_fx(self, power):
         # 코어 피격: 하얗게 번쩍 + 가장자리에서 불꽃이 튐 + 흔들림 (power 0~1)
         self.flash = max(self.flash, config.BOSS_FLASH * (0.6 + 0.8 * power))
+        self.wobble(-2.5 - 3 * power)                                      # 움찔 쪼그라들었다 탱 (출렁임)
+        self.blink = config.EYE_BLINK * 1.5                                # 맞으면 눈을 질끈
         sound.play('core_hit', 0.6 + 0.4 * power)                          # 쨍
         self.shake(config.QUAKE_HIT * (0.5 + power))
         for k in range(int(8 + 14 * power)):
@@ -713,6 +816,7 @@ class VaccineCore:
 
     def attack(self, kind):
         hx, hy = self.head
+        self.wobble(1.6)                                                   # 쏠 때마다 몸이 부풀었다 돌아옴
         if kind == 'spread':
             # 자물쇠 고리: 노란 과부하 링크(없으면 가장 새 구멍) 쪽만 틈(GAP)을 남기고 나머지 둘레에 고르게 — 탄막이 갈 길을 열어 줌
             n = config.BOSS_SPREAD + 2 * (self.phase - 1)
@@ -933,6 +1037,7 @@ class VaccineCore:
             self.draw_rebuild(camera)
             if self.rebuild < config.REBUILD_TIME * 0.7:
                 return
+        self.draw_under(sx, sy, camera)                              # 바닥 그림자 · 잔상
         if self.warn is not None:                                    # 쏠 방향: 빨간 선이 깜빡이며 굵어짐
             k = 1 - self.warn[0] / config.BOSS_WARN
             for a in self.warn[1]:
@@ -943,21 +1048,115 @@ class VaccineCore:
             for k in (1, 2):
                 draw_line(sx + math.cos(a) * (r + 14 * k), sy + math.sin(a) * (r + 14 * k),
                           sx + math.cos(a) * (r + 14 * k + 8), sy + math.sin(a) * (r + 14 * k + 8), 4, (255, 180, 60))
-        for k in range(12):                                          # 바깥 고리: 흰 마디 12개가 돈다
-            a = self.spin * (0.6 + 0.3 * self.phase) + k * math.pi / 6
-            fill_rect_rotated(sx + math.cos(a) * (r + 18), sy + math.sin(a) * (r + 18), 22, 10, a + math.pi / 2,
-                              WHITE if k % 3 else RED)
-        fill_rect_rotated(sx, sy, r * 1.5, r * 1.5, math.pi / 4, STEEL)         # 방패 (마름모)
-        fill_rect_rotated(sx, sy, r * 1.3, r * 1.3, math.pi / 4, WHITE)
-        draw_rect_rotated(sx, sy, r * 1.5, r * 1.5, math.pi / 4, 2, (90, 100, 115))
-        pulse = 0.7 + 0.3 * math.sin(self.spin * (3 + self.phase))
-        fill_rect(sx - r * 0.42, sy - r * 0.42, r * 0.84, r * 0.84, RED, pulse)   # 빨간 코어
-        ex = sx + math.sin(self.spin * 1.7) * r * 0.32                  # 스캔 선: 좌우로 훑음
-        draw_line(ex, sy - r * 0.4, ex, sy + r * 0.4, 2, WHITE, 0.9)
-        if self.flash > 0:
-            fill_rect_rotated(sx, sy, r * 1.6, r * 1.6, math.pi / 4, WHITE, min(1.0, self.flash / config.BOSS_FLASH))
+        self.draw_body(sx, sy)                                        # 떠 있는 입체 몸: 기운 고리 둘 · 두께 있는 방패 · 눈
         self.draw_attacks(camera)
         self.draw_overload(camera)
+
+    # ── 입체 몸 (S19) ──
+    def lift(self):
+        # 둥실 떠 있음: 느린 출렁임 + 짧은 출렁임 (가만히 있어도 늘)
+        return math.sin(self.spin * 1.3) * config.BOSS_HOVER + math.sin(self.spin * 3.1) * config.BOSS_HOVER * 0.3
+
+    def sway(self):
+        return math.sin(self.spin * 0.8) * config.BOSS_SWAY                 # 좌우로 살짝
+
+    def draw_under(self, sx, sy, camera):
+        # 바닥 그림자(떠오를수록 작고 흐리게)와 움직일 때 남는 붉은 잔상 — 몸보다 먼저(아래에)
+        r = config.BOSS_R
+        h = self.lift() + config.BOSS_HOVER                               # 0 ~ 2·HOVER
+        k = 1 - h / (config.BOSS_HOVER * 6)
+        fill_ellipse(sx + 14, sy - r * 1.05, r * 1.15 * k, r * 0.32 * k, (0, 0, 0), 0.5 * k)
+        if self.trail:
+            blend_add(True)
+            for x, y, age in self.trail:                                  # 오래된 잔상일수록 흐리고 작게
+                f = 1 - age / config.BOSS_TRAIL_LIFE
+                ty = y - camera.y + self.lift()          # (잔상은 지나온 자리 — 좌우 흔들림은 빼고)
+                w = r * 1.5 * (0.85 + 0.15 * f)
+                fill_rect_rotated(x, ty, w, w, math.pi / 4, (200, 40, 50), 0.45 * f)
+                fill_rect(x - r * 0.3, ty - r * 0.3, r * 0.6, r * 0.6, (255, 80, 80), 0.25 * f)
+            blend_add(False)
+
+    def ring(self, R, tilt, phi, rot, n):
+        # 기운 고리 위 마디 n개: 고리 평면의 점 (R·cos a, R·sin a, 0)을 x축으로 tilt만큼 눕히고 화면에서 phi만큼 돌려 그린다 (직교 투영).
+        # 돌려주는 값: [(화면 dx, dy, 깊이 −1~1(1이 앞), 마디 방향)]
+        out = []
+        ct, st, cp, sp = math.cos(tilt), math.sin(tilt), math.cos(phi), math.sin(phi)
+        for k in range(n):
+            pts = []
+            for a in (rot + k * 2 * math.pi / n, rot + k * 2 * math.pi / n + 0.05):   # 지금 점과 조금 앞의 점 (방향 구하기)
+                x, y = R * math.cos(a), R * math.sin(a)
+                y2, z = y * ct, y * st                                      # 눕힘: 세로가 줄고 깊이가 생김
+                pts.append((x * cp - y2 * sp, x * sp + y2 * cp, z / R))     # 화면 회전
+            (x0, y0, z0), (x1, y1, z1) = pts
+            out.append((x0, y0, -z0, math.atan2(y1 - y0, x1 - x0)))
+        return out
+
+    def draw_body(self, sx, sy, flash=True):
+        # 떠 있는 코어: 뒤쪽 고리 → 두께 있는 마름모 방패(옆면을 아래로 겹쳐 쌓음) → 눈 → 앞쪽 고리
+        r = config.BOSS_R
+        lift = self.lift()
+        dy0 = sy - self.y                                                  # 월드 → 화면 (흔들림 포함)
+        sx, cy = sx + self.sway(), sy + lift
+        scale = 1 + self.jelly[0]                                          # 탱글 출렁임
+        orbs = self.orb_view(dy0 + lift)
+        self.draw_orbs(orbs, False)                                        # 뒤쪽 공전체 (몸 뒤에 작고 어둡게)
+        a = r * 1.5 * scale
+        wob = self.jelly[0] * 0.6 + math.sin(self.spin * 1.1) * 0.04       # 출렁일 때 비틀림 + 둥실 기우뚱
+        for i in range(config.BOSS_SLAB, 0, -2):                           # 옆면: 아래로 갈수록 어둡게 겹쳐 두께를 만듦
+            g = 0.35 + 0.3 * (1 - i / config.BOSS_SLAB)
+            fill_rect_rotated(sx, cy - i, a, a, math.pi / 4 + wob, tuple(int(v * g) for v in STEEL))
+        fill_rect_rotated(sx, cy, a, a, math.pi / 4 + wob, STEEL)         # 윗면
+        fill_rect_rotated(sx, cy, r * 1.3 * scale, r * 1.3 * scale, math.pi / 4 + wob, WHITE)
+        draw_rect_rotated(sx, cy, a, a, math.pi / 4 + wob, 2, (90, 100, 115))
+        fill_rect_rotated(sx - r * 0.38 * scale, cy + r * 0.38 * scale, r * 0.5, r * 0.12, math.pi / 4, (255, 255, 255), 0.7)   # 왼쪽 위 빛 받는 모서리
+        self.draw_eye(sx, cy, scale)
+        if flash and self.flash > 0:
+            fill_rect_rotated(sx, cy, a * 1.07, a * 1.07, math.pi / 4 + wob, WHITE, min(1.0, self.flash / config.BOSS_FLASH))
+        self.draw_orbs(orbs, True)                                         # 앞쪽 공전체 (몸 앞에 크고 밝게)
+
+    def orb_view(self, dy):
+        # 공전체를 그릴 자리 [(화면 x, y, 깊이, 방향, 고리)] — 깊이·방향은 지금 궤도 자리 것
+        if self.orbs is None:
+            return []
+        out = []
+        for i, (o, (tx, ty, z, a)) in enumerate(zip(self.orbs, self.orb_targets())):
+            out.append((o[0], o[1] + dy, z, a, 0 if i < self.RING_N[0] else 1, i))
+        return out
+
+    def draw_orbs(self, orbs, front):
+        for x, y, z, ang, g, i in orbs:
+            if (z >= 0) != front:
+                continue
+            s = 1 + 0.3 * z
+            light = 0.5 + 0.5 * (z + 1) / 2
+            c = ((90, 200, 255) if g else (RED if i % 3 == 0 else WHITE))
+            w, h = ((14, 6) if g else (22, 10))
+            fill_rect_rotated(x, y, w * s, h * s, ang, tuple(int(v * light) for v in c), 0.55 + 0.45 * light)
+
+    def draw_eye(self, sx, cy, scale):
+        # 눈: 빨간 홍채를 흰 선 두 줄(가로·세로)이 네 칸으로 나눈다. 선이 만나는 점이 크롤러 쪽을 보며 용수철로 움직여
+        # 칸 크기가 쫀득하게 바뀜. 빠르게 움직이면 선이 굵어짐. 홍채는 갈림점보다 덜 움직여(시차) 둥근 눈알 같음, 깜빡이면 납작
+        r = config.BOSS_R
+        dx, dy, vx, vy = self.pupil
+        close = math.sin(math.pi * (1 - self.blink / config.EYE_BLINK)) if self.blink > 0 else 0.0
+        open_k = 1 - 0.92 * min(1.0, close)
+        pulse = 0.75 + 0.25 * math.sin(self.spin * (3 + self.phase))
+        iw = r * 0.84 * scale
+        ix, iy = sx + dx * 0.45, cy + dy * 0.45
+        fill_rect(ix - iw / 2, iy - iw / 2 * open_k - 3, iw, iw * open_k, (120, 20, 25))   # 홍채 아래 그늘 (깊이)
+        fill_rect(ix - iw / 2, iy - iw / 2 * open_k, iw, iw * open_k, RED, pulse)          # 빨간 홍채
+        if open_k < 0.2:
+            return
+        left, right = ix - iw / 2, ix + iw / 2
+        bottom, top = iy - iw / 2 * open_k, iy + iw / 2 * open_k
+        px = max(left + 4, min(right - 4, sx + dx))                        # 갈림점 (홍채 안으로)
+        py = max(bottom + 3, min(top - 3, cy + dy * open_k))
+        v = math.hypot(vx, vy)
+        th = 2.5 + min(3.5, v / 120)                                       # 빠르게 움직일수록 선이 굵어짐
+        fill_rect(px - th / 2, bottom, th, top - bottom, WHITE, 0.95)      # 세로 선
+        fill_rect(left, py - th / 2, right - left, th, WHITE, 0.95)        # 가로 선
+        fill_rect_rotated(px, py, th * 2.6, th * 2.6, math.pi / 4, WHITE)  # 갈림점 (작은 마름모)
+        fill_rect(left, top - 3, right - left, 3, (255, 140, 140), 0.5)    # 홍채 윗면 빛 (왼쪽 위 빛)
 
     def draw_intro(self, camera):
         # 등장: 처음엔 완전히 어둡고 코어 자리에 빨간 스캔 선만 깜빡 → 불이 서서히 들어옴 → 코어가 지직거리는 조각으로 나타남
@@ -968,13 +1167,8 @@ class VaccineCore:
         if t >= config.INTRO_DARK:
             vis = min(1.0, (t - config.INTRO_DARK) / 2.2)                 # 천천히 나타남
             if random.random() < 0.4 + 0.6 * vis:                     # 나타나는 동안 가끔 통째로 사라짐 (깜빡)
-                fill_rect_rotated(sx, sy, r * 1.5, r * 1.5, math.pi / 4, STEEL)
-                fill_rect_rotated(sx, sy, r * 1.3, r * 1.3, math.pi / 4, WHITE)
-                fill_rect(sx - r * 0.42, sy - r * 0.42, r * 0.84, r * 0.84, RED)
-                for k in range(12):
-                    a = self.spin * 0.9 + k * math.pi / 6
-                    fill_rect_rotated(sx + math.cos(a) * (r + 18), sy + math.sin(a) * (r + 18), 22, 10, a + math.pi / 2,
-                                      WHITE if k % 3 else RED)
+                self.draw_under(sx, sy, camera)
+                self.draw_body(sx, sy, flash=False)
                 for k in range(int(10 * (1 - vis))):                    # 어긋난 가로 띠 (지직)
                     gy = sy + random.uniform(-r * 1.2, r * 1.2)
                     fill_rect(sx - r * 1.3 + random.uniform(-20, 20), gy, r * 2.6, random.uniform(2, 7),
