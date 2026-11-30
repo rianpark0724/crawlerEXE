@@ -1,0 +1,22 @@
+{
+  "title": "삭제된 백업 · 끊긴 생방송",
+  "layout": "video",
+  "deleted": true,
+  "darkness": "fade",
+  "trail": "삭제된 백업 · 옛 판본",
+  "kind": "watch",
+  "image": "video/observe.png",
+  "duration": "0:00",
+  "played": 0.5,
+  "channel": "antivirus.core",
+  "subs": "구독자 0명",
+  "views": "0명 시청 중",
+  "date": "방송 끊김",
+  "likes": "0",
+  "description": [
+    "생방송이 끊겼습니다. 화면이 꺼지기 전에 다음 장면을 찾으세요.",
+    "이어지는 장면: [[격리된 경로 · 접근 거부|재연결]] · [[격리된 경로 · 접근 거부|다시 보기]] · [[삭제된 백업 · 옛 판본|복구 경로]]"
+  ],
+  "comments": [],
+  "up_next": []
+}

@@ -276,7 +276,8 @@ def show_page(new_page):
     camera = Camera(page.height)                    # 페이지 맨 위에서 시작
     feed.update({'k': 0, 't': 0.0, 'move': None, 'cut': 0.0})   # 쇼츠 화면이면 첫 카드부터
     hook[0] = None                                  # 문서를 옮기면 낚싯줄은 풀림
-    darkness.flashes.clear()
+    dark = page.darkness if not isinstance(page, CrawlPage) else False
+    darkness.enter(dark if isinstance(dark, str) else 'feet')   # 어둠 종류 (발 주변 / 꺼져 가는 빛)
     target_x, target_y = mouse_world()
     if body is None:
         body = make_body(*page.spawn())             # 새 판: 시작 몸 (이번 판의 크롤러 종류로)
@@ -1073,15 +1074,19 @@ def draw_trail():
     if isinstance(page, CrawlPage) or not page.trail:
         return
     blink = 0.5 + 0.5 * math.sin(play_time * 6)
+    labeled = set()                                   # 링크가 단어 여러 조각이어도 빛·꼬리표는 첫 조각에 한 번만
     for x, y, w, h, text, target, lid in page.links:
         if target != page.trail:
             continue
         sy = y - camera.y
+        for k in range(0, int(w), 10):
+            fill_rect(x + k, sy - 4, 6, 2, config.COLOR_RED, 0.5 + 0.5 * blink)
+        if lid in labeled:
+            continue
+        labeled.add(lid)
         blend_add(True)
         fill_circle(x + w / 2, sy + h / 2, 40, (255, 40, 40), 0.12 + 0.1 * blink)
         blend_add(False)
-        for k in range(0, int(w), 10):
-            fill_rect(x + k, sy - 4, 6, 2, config.COLOR_RED, 0.5 + 0.5 * blink)
         draw_static_text(x, sy + h + 4, '격리 경로', 11, config.COLOR_RED, 0.6 + 0.4 * blink, 'bold')
 
 
@@ -1091,7 +1096,8 @@ def update_boss_flow():
     if boss is None or opening is not None or lost:
         return
     if boss.escape_done():
-        route = config.CHASE_ROUTES[min(boss.phase - 2, len(config.CHASE_ROUTES) - 1)]   # 과부하로 이미 다음 페이즈
+        routes = config.CHASE_ROUTES[min(boss.phase - 2, len(config.CHASE_ROUTES) - 1)]   # 과부하로 이미 다음 페이즈
+        route = random.choice(routes)                 # 여러 갈래 중 하나 (S20) — 다시 해도 다른 길
         boss.hide()
         start_opening(('doc', route[0], False), (boss.x - 20, boss.y - 20, 40, 40), config.COLOR_RED)
     elif boss.defeat_done():
@@ -1582,6 +1588,7 @@ def on_land(leg):
         group = magnet(leg)                           # 자석 다리: 가까운 링크 하나를 끌어와 먹음
     if group is not None:
         data_count += 1
+        darkness.feed()                               # 꺼져 가는 빛: 먹으면 다시 커짐
         shop_eat(group)
         sound.play('eat')                             # 링크 먹음: 띠링
         ingest.eat(link_pieces(group), leg.foot_x, leg.foot_y)   # 글자가 떨어져 나와 머리로 빨려 들어감

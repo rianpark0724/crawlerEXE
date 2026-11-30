@@ -1,0 +1,21 @@
+{
+  "title": "삭제된 백업 · 보낸 편지",
+  "layout": "mail",
+  "deleted": true,
+  "darkness": "fade",
+  "trail": "삭제된 백업 · 지난 호외",
+  "kind": "mail",
+  "folder": "보낸편지함",
+  "labels": [
+    "격리됨"
+  ],
+  "sender": "antivirus.core",
+  "address": "core@quarantine.sys",
+  "to": "모든 백신",
+  "date": "방금",
+  "body": [
+    "전 백신에게: 침입자가 코어 근처까지 왔다. 불을 끄고 기다려라.",
+    "전달 경로: [[격리된 경로 · 접근 거부|수신 확인]] / [[격리된 경로 · 접근 거부|읽음 표시]] / [[삭제된 백업 · 지난 호외|복구 경로]]",
+    "먹을 것이 있을 때만 빛이 남는다."
+  ]
+}

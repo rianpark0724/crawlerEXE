@@ -1,0 +1,51 @@
+{
+  "title": "삭제된 백업 · 빈 장바구니",
+  "layout": "shop",
+  "deleted": true,
+  "darkness": true,
+  "trail": "삭제된 백업 · 끊긴 생방송",
+  "kind": "search",
+  "query": "격리",
+  "count": "0",
+  "banner": "격리된 장바구니",
+  "filters": [
+    [
+      "격리 사유",
+      [
+        "[[격리된 경로 · 접근 거부|규칙 위반]]",
+        "[[격리된 경로 · 접근 거부|미확인 접근]]"
+      ]
+    ]
+  ],
+  "results": [
+    {
+      "name": "[[격리된 경로 · 접근 거부|빈 상자]]",
+      "image": "shop/rug.png",
+      "rating": 1.0,
+      "reviews": 0,
+      "price": 0,
+      "soldout": true
+    },
+    {
+      "name": "[[삭제된 백업 · 끊긴 생방송|복구 경로 (재생 중)]]",
+      "image": "shop/lamp.png",
+      "rating": 5.0,
+      "reviews": 1,
+      "price": 0
+    },
+    {
+      "name": "[[격리된 경로 · 접근 거부|반품 상자]]",
+      "image": "shop/kettle.png",
+      "rating": 1.0,
+      "reviews": 0,
+      "price": 0
+    },
+    {
+      "name": "[[격리된 경로 · 접근 거부|폐기 예정]]",
+      "image": "shop/umbrella.png",
+      "rating": 1.0,
+      "reviews": 0,
+      "price": 0
+    }
+  ]
+}

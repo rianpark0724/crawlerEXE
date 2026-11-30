@@ -1,0 +1,28 @@
+{
+  "title": "삭제된 백업 · 수신 거부",
+  "layout": "mail",
+  "deleted": true,
+  "darkness": true,
+  "trail": "삭제된 백업 · 깨진 위키",
+  "kind": "mail",
+  "folder": "스팸함",
+  "labels": [
+    "격리됨"
+  ],
+  "sender": "antivirus.core",
+  "address": "noreply@quarantine.sys",
+  "to": "알 수 없는 크롤러",
+  "date": "방금",
+  "template": "notice",
+  "brand": "백신 코어",
+  "brand_color": [
+    200,
+    30,
+    40
+  ],
+  "greeting": "침입자에게 알립니다.",
+  "body": [
+    "당신의 접근은 거부되었습니다. 다음 경로는 모두 격리되었습니다.",
+    "[[격리된 경로 · 접근 거부|수신 거부]] / [[격리된 경로 · 접근 거부|설정 변경]] / [[삭제된 백업 · 깨진 위키|복구 경로]]"
+  ]
+}

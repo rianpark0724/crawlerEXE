@@ -1,0 +1,25 @@
+{
+  "title": "삭제된 백업 · 반품 창고",
+  "layout": "shop",
+  "deleted": true,
+  "darkness": true,
+  "trail": "antivirus.core",
+  "kind": "product",
+  "brand": "판매 중지",
+  "path": [
+    "홈",
+    "격리",
+    "반품 창고"
+  ],
+  "image": "shop/spray.png",
+  "rating": 1.0,
+  "reviews": 0,
+  "price": 0,
+  "bullets": [
+    "격리된 상품들이 반품 상자에 쌓여 있다.",
+    "바닥에 남은 빨간 자국이 코어로 이어진다."
+  ],
+  "description": [
+    "반품 목록: [[격리된 경로 · 접근 거부|환불 대기]] · [[격리된 경로 · 접근 거부|재고 정리]] · [[antivirus.core|복구 경로]]"
+  ]
+}

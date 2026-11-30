@@ -1,6 +1,12 @@
 {
   "title": "방화벽",
   "languages": "63개 언어",
+  "figure": {
+    "image": "wiki/firewall.png",
+    "w": 220,
+    "h": 150,
+    "caption": "들어오는 [[데이터]]를 규칙에 따라 거르는 방화벽. 규칙에 맞는 것만 지나가고 나머지는 막힌다."
+  },
   "blocks": [
     [
       "p",

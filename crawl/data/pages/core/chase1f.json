@@ -1,0 +1,31 @@
+{
+  "title": "삭제된 백업 · 지난 호외",
+  "layout": "news",
+  "deleted": true,
+  "darkness": true,
+  "trail": "antivirus.core",
+  "section": "보안",
+  "time": "삭제됨",
+  "author": "백신 로그",
+  "role": "자동 기록",
+  "lead": {
+    "image": "news/related_revert.png",
+    "caption": "격리 직전 찍힌 호외 사진",
+    "credit": "antivirus.core"
+  },
+  "blocks": [
+    [
+      "p",
+      "[호외] 코어, 마지막 방어선으로 물러나"
+    ],
+    [
+      "p",
+      "관련 기록: [[격리된 경로 · 접근 거부|자동 복구]], [[격리된 경로 · 접근 거부|로그 보관]], [[antivirus.core|복구 경로]]"
+    ],
+    [
+      "p",
+      "이 호외를 지나면 코어로 돌아간다."
+    ]
+  ],
+  "related": []
+}

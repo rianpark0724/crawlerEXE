@@ -1,0 +1,36 @@
+{
+  "title": "삭제된 백업 · 지운 영상",
+  "layout": "video",
+  "deleted": true,
+  "darkness": "fade",
+  "trail": "삭제된 백업 · 반품 창고",
+  "kind": "watch",
+  "image": "video/mystery.png",
+  "duration": "0:00",
+  "played": 0.92,
+  "channel": "antivirus.core",
+  "subs": "구독자 0명",
+  "views": "조회수 —",
+  "date": "삭제됨",
+  "likes": "0",
+  "description": [
+    "이 영상은 격리 규정에 따라 삭제되었습니다. 빛이 다 꺼지기 전에 빠져나가세요.",
+    "남은 장면: [[격리된 경로 · 접근 거부|되감기]] · [[격리된 경로 · 접근 거부|임시 저장본]] · [[삭제된 백업 · 반품 창고|복구 경로]]"
+  ],
+  "comments": [
+    {
+      "user": "core_log",
+      "text": "여기 오래 있으면 아무것도 안 보이게 돼.",
+      "likes": "0"
+    }
+  ],
+  "up_next": [
+    {
+      "title": "[[격리된 경로 · 접근 거부|삭제된 영상]]",
+      "channel": "격리됨",
+      "views": "조회수 0회",
+      "image": "video/observe.png",
+      "duration": "0:00"
+    }
+  ]
+}

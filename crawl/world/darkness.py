@@ -8,8 +8,21 @@ from ui.draw import fill_rect, draw_static_text
 
 
 class Darkness:
+    # 종류 (문서의 darkness 값, S20): true/'feet' = 발 주변 빛 · 'fade' = 꺼져 가는 빛 (시간이 갈수록 빛이 줄고 링크를 먹으면 다시 커짐)
     def __init__(self):
         self.flashes = []                 # 착지 섬광 [x, y, 지난 시간] (월드 좌표)
+        self.kind = 'feet'
+        self.level = 1.0                  # 꺼져 가는 빛: 빛 반지름 배율 (1 → DARK_FADE_MIN)
+
+    def enter(self, kind):
+        # 새 문서에 들어옴: 종류를 정하고 빛을 처음 크기로
+        self.flashes.clear()
+        self.kind = kind if kind in ('feet', 'fade') else 'feet'
+        self.level = 1.0
+
+    def feed(self):
+        # 링크를 먹음: 꺼져 가는 빛이 다시 커짐
+        self.level = min(1.0, self.level + config.DARK_FADE_FEED)
 
     def flash(self, x, y):
         self.flashes.append([x, y, 0.0])
@@ -18,15 +31,18 @@ class Darkness:
         for f in self.flashes:
             f[2] += dt
         self.flashes = [f for f in self.flashes if f[2] < config.DARK_FLASH_T]
+        if self.kind == 'fade':
+            self.level = max(config.DARK_FADE_MIN, self.level - dt / config.DARK_FADE_TIME)   # 가만히 있으면 점점 어두워짐
 
     def lights(self, body):
         # 빛 목록 [(x, y, 반지름)] (월드): 발마다 · 머리 · 착지 섬광 (커졌다가 줄어듦)
-        out = [(leg.foot_x, leg.foot_y, config.DARK_FOOT_R) for leg in body.all_legs()]
+        k = self.level if self.kind == 'fade' else 1.0                 # 꺼져 가는 빛: 발·머리 빛이 함께 줄어듦
+        out = [(leg.foot_x, leg.foot_y, config.DARK_FOOT_R * k) for leg in body.all_legs()]
         head = body.segs[0]
-        out.append((head.x, head.y, config.DARK_HEAD_R))
+        out.append((head.x, head.y, config.DARK_HEAD_R * max(k, 0.6)))
         for x, y, age in self.flashes:
             k = age / config.DARK_FLASH_T
-            out.append((x, y, config.DARK_FLASH_R * (1 - k * k)))   # 처음엔 크게, 빨리 줄어듦
+            out.append((x, y, config.DARK_FLASH_R * (1 - k * k) * max(self.level if self.kind == 'fade' else 1.0, 0.45)))   # 처음엔 크게, 빨리 줄어듦
         return out
 
     def draw(self, camera, body, page):

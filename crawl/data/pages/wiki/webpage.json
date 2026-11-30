@@ -1,6 +1,12 @@
 {
   "title": "웹페이지",
   "languages": "134개 언어",
+  "figure": {
+    "image": "wiki/webpage.png",
+    "w": 220,
+    "h": 150,
+    "caption": "웹페이지의 짜임새. 머리글·본문·상자가 나뭇가지처럼 이어져 한 장을 이룬다."
+  },
   "blocks": [
     [
       "p",

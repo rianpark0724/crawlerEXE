@@ -1,6 +1,12 @@
 {
   "title": "캐시",
   "languages": "47개 언어",
+  "figure": {
+    "image": "wiki/cache.png",
+    "w": 220,
+    "h": 150,
+    "caption": "캐시가 한 번 본 페이지의 복사본을 맡아 두었다가, 다시 요청하면 서버까지 가지 않고 바로 내준다."
+  },
   "blocks": [
     [
       "p",
