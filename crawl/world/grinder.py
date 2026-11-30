@@ -7,6 +7,7 @@ import math
 import random
 
 import config
+from world import theme
 from ui.draw import fill_rect, draw_rect, draw_line, draw_static_text, text_width
 
 INSIDE_TOP = (40, 44, 54)       # 깔때기 안쪽 (위 — 밝음)
@@ -51,8 +52,17 @@ class Grinder:
     def boss_bonus(self):
         return config.BOSS_BONUS if self.boss else 0
 
-    def total(self, done_time):
+    def dark_bonus(self, done_time):
+        # 다크 모드 보너스 (S20): 나머지 점수의 DARK_BONUS만큼 더 (화이트 = 쉬움이라 없음) — 등급 기준(reference)에는 안 넣음
+        if theme.light():
+            return 0
+        return int(self.base(done_time) * config.DARK_BONUS)
+
+    def base(self, done_time):
         return self.score_data() + self.score_legs() + self.boss_bonus() + (self.time_bonus(done_time) if done_time is not None else 0)
+
+    def total(self, done_time):
+        return self.base(done_time) + self.dark_bonus(done_time)
 
     def reference(self):
         # 등급 기준 점수 (= A): 사이트마다 데이터 REF_DATA_PER_SITE개, 다리 REF_LEGS개, 보스 격파, 기준 시간의 REF_TIME_SHARE만큼 빨리
@@ -230,6 +240,8 @@ class Grinder:
             rows.append(('시간 보너스', '%d:%02d / 기준 %d:%02d' % (done_time // 60, done_time % 60,
                                                               self.par_total // 60, self.par_total % 60),
                          self.time_bonus(done_time)))
+        if not theme.light():
+            rows.append(('다크 모드', '+%d%%' % round(config.DARK_BONUS * 100), self.dark_bonus(done_time)))
         for i, (label, detail, pts) in enumerate(rows):
             ry = y - 40 - i * 30
             draw_static_text(x, ry, label, 14, config.HUD_LABEL)

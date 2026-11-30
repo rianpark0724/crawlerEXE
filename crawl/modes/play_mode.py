@@ -34,7 +34,7 @@ from world.mail_enemies import SpamSwarm, AttachBomb
 from world.darkness import Darkness
 from world.boss import VaccineCore, Shot, BossEye
 from world.home_deco import HomeTitle, SiteStack
-from world import codex
+from world import codex, theme
 from world.stage import rewrite
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
 from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture, blend_add, new_canvas
@@ -122,6 +122,7 @@ def init(start='home', kind=None):
         crawler_kind = kind
     elif start == 'home':
         save.load()
+        theme.apply(save.data['mode'])              # 저장된 화면 모드 (다크/화이트)
         last = save.data['kind']
         crawler_kind = last if last in config.CRAWLER_KINDS and save.unlocked(last) else 'box'   # 마지막으로 설치한 크롤러
     left_down = False
@@ -220,6 +221,8 @@ def open_home():
                     '처음이라면 [[@tutorial|기어가는 법부터 배운다]].',
                     '몸을 바꾸고 싶다면 [[@install|새 크롤러를 설치한다]].',
                     '[[@codex|지금까지 마주친 것들을 펼쳐 본다]].',
+                    '눈이 침침하다면 [[@mode|화면을 하얗게 바꾼다]] (쉬움).'
+                    if not theme.light() else ('익숙해졌다면 [[@mode|화면을 어둡게 되돌린다]] (점수 +%d%%).' % round(config.DARK_BONUS * 100)),
                     '지쳤다면 [[@quit|잠든다]].']
     doc['hint'] = '파란 글자를 밟아 먹고, 먹은 껍데기 위에 잠시 서서 갉으면 그곳으로 떨어진다'
     best = save.data['best']
@@ -1705,6 +1708,8 @@ def start_opening(action, rect, color):
     elif action[0] == 'quit':
         game_framework.quit()                         # 종료 칸: 창 없이 바로 끝
         return
+    elif action[0] == 'mode':
+        name, url = 'LIGHT' if not theme.light() else 'DARK', '/settings/theme'
     elif action[0] == 'home':
         name, url = 'HOME', '/home'
     elif action[0] == 'install':
@@ -1767,8 +1772,17 @@ def do_action(action):
         init('tutorial')                              # 튜토리얼: 새 몸으로 (지금 크롤러 종류)
     elif action[0] == 'codex':
         open_codex()
+    elif action[0] == 'mode':
+        set_mode('dark' if theme.light() else 'light')
     elif action[0] == 'start':
         init(stage_order[0])                          # 새 판: 새 몸으로 첫 사이트부터 (데모 판이면 데모 첫 사이트)
+
+
+def set_mode(m):
+    # 화면 모드 바꾸기 (S20): 색 이름을 바꿔 끼우고 저장한 뒤, 홈을 새 색으로 다시 만든다 (페이지는 만들 때 색이 정해지므로)
+    theme.apply(m)
+    save.set_mode(m)
+    open_home()
 
 
 def go_to(title, back):
@@ -1848,6 +1862,7 @@ def update():
     body.update(target_x, target_y, game_framework.frame_time, left_down)
     if not update_feed(game_framework.frame_time):   # 쇼츠 화면은 카메라가 카드 단위로 넘어감
         camera.update(body.segs[0].y, game_framework.frame_time)
+    page.hover_point = (body.segs[0].x, body.segs[0].y)   # 크롤러 머리가 올라간 곳이 반응 (S20 호버)
     page.update(game_framework.frame_time)
     if home_deco[0] is not None:
         for deco in home_deco[0]:

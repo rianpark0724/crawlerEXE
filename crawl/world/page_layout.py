@@ -23,6 +23,7 @@
 import re
 
 import config
+from world import theme
 from ui.draw import text_width, text_height
 
 # 링크: [[!?대상(|표시글)?]] / 굵게: **글** / 각주: [숫자] [출처 필요] / 키워드 자리 {{키워드|대체어}} / 뽑힌 키워드 <<키워드>>
@@ -98,6 +99,7 @@ class PageLayout:
         self.links = []          # 파란 링크 조각 위치 (x, y, w, h, 글, 대상 문서, 링크 번호) — 데이터 조각
         self.goals = []          # 목표 키워드 조각 위치 (x, y, w, h)
         self.baits = []          # 낚시 링크 조각 (x, y, w, h, 낚시 번호)
+        self.hovers = []         # 크롤러가 올라가면 반응하는 곳 (S20, hover)
         self.bait_urls = {}      # 낚시 번호 → 말머리·가짜 주소 (메일 피싱 링크의 주소 표시줄)
         self.paragraphs = []     # 본문 문단 (x, 아래 y, w, h, 링크·키워드 없는 평범한 문단인지) — 보호된 문단 후보
         self.exit_rect = None    # 다음 문서 상자 (x, 아래 y, w, h) — 페이지 출구
@@ -131,6 +133,20 @@ class PageLayout:
 
     def image(self, x, y, w, h, name):
         self.items.append(('image', y, y + h, x, y, w, h, name))
+
+    def round(self, x, y, w, h, r, color):
+        # 모서리가 둥근 채움 (S20 — 유튜브 단추·칩·상자). r이 높이의 반이면 알약 모양, w = h = 2r이면 원
+        self.items.append(('round', y, y + h, x, y, w, h, r, color))
+
+    def corners(self, x, y, w, h, r, bg):
+        # 바로 앞에 그린 사각형(사진 등)의 네 모서리를 바탕색 bg로 덮어 둥글게 (바탕이 한 가지 색일 때)
+        self.items.append(('corners', y, y + h, x, y, w, h, r, bg))
+
+    def hover(self, kind, x, y, w, h, start, overlay=None):
+        # 크롤러 머리가 올라가면 반응하는 곳 (S20, 실제 웹의 마우스 호버처럼) — Page.draw_hovers가 그림
+        #   kind 'card'   주변이 옅게 밝아지는 카드: start부터 지금까지 그린 것들을 그 위에 다시 그림
+        #   kind 'player' 플레이어: overlay(조작 줄 그리기 목록)가 아래에서 올라오며 나타남
+        self.hovers.append({'kind': kind, 'rect': (x, y, w, h), 'items': list(self.items[start:]), 'overlay': overlay or []})
 
     def text_mid(self, x, y_mid, s, size, kind, color):
         # 세로 가운데가 y_mid가 되게 글을 놓고, 글 폭을 돌려준다
@@ -222,3 +238,6 @@ class PageLayout:
         # (무작위 배치·보호된 문단이 '본문이 끝나는 곳'으로 이 자리를 쓴다)
         self.exit_rect = (self.left, y - 8, self.right - self.left, 0)
         return y - 32
+
+
+theme.register(PageLayout, theme.page_palette())     # 바탕색·글색·링크색이 화면 모드(S20)에 따라 바뀜

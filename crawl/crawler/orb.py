@@ -276,11 +276,11 @@ class OrbBody(Body):
             sx, sy = camera.to_screen(x, y)
             sy += self.seg_h(0) * config.VIEW_TILT
             fill_circle(sx, sy, r * (0.75 + 0.25 * k), config.COLOR_SKY, 0.28 * k)
-            draw_circle(sx, sy, r * (0.75 + 0.25 * k), 1, config.COLOR_WHITE, 0.35 * k)
+            draw_circle(sx, sy, r * (0.75 + 0.25 * k), 1, config.COLOR_OUTLINE, 0.35 * k)
             for m in range(4):                                              # 잔상에도 굴러가던 무늬
                 a = roll + m * math.pi / 2
                 draw_line(sx + math.cos(a) * r * 0.3, sy + math.sin(a) * r * 0.3,
-                          sx + math.cos(a) * r * 0.7, sy + math.sin(a) * r * 0.7, 1, config.COLOR_WHITE, 0.3 * k)
+                          sx + math.cos(a) * r * 0.7, sy + math.sin(a) * r * 0.7, 1, config.COLOR_OUTLINE, 0.3 * k)
         super().draw(camera)
 
     def draw_seg(self, x, y, size, angle, ghost=False, along=1.0, across=1.0, flash=0.0, glow=0.0, dots=0):
@@ -292,7 +292,7 @@ class OrbBody(Body):
         shift = size * config.BOX_HIGHLIGHT_SHIFT
         fill_circle(x + lx * shift, y + ly * shift, r * config.BOX_HIGHLIGHT_SIZE, config.COLOR_BODY_LIGHT,
                     config.BOX_HIGHLIGHT_ALPHA * a)
-        draw_circle(x, y, r, 1, config.COLOR_WHITE, 0.85 * a)
+        draw_circle(x, y, r, 1, config.COLOR_OUTLINE, 0.85 * a)
         marks = 8 if self.ball_t is not None else 3
         for k in range(marks):                                              # 무늬: 굴러간 각도대로 돈다
             m = self.roll + k * 2 * math.pi / marks

@@ -4,10 +4,13 @@
 # 링크를 밟아 먹고 그 껍데기를 갉으면 그 일을 한다 (play_mode: 대상이 '@'로 시작하면 문서 대신 할 일).
 #
 # 문서 (play_mode.open_home이 만듦): lines [표기 글, ...] 본문 줄 · hint 작은 안내 · best 최고 기록 줄
+import sys
+
 import config
+from world import theme
 from world.page_layout import PageLayout
 
-SUBTLE = (130, 138, 150)
+SUBTLE = (130, 138, 150)     # (화면 모드에 따라 바뀜 — 맨 아래 theme.register)
 
 
 def title_height():
@@ -41,3 +44,10 @@ class HomeLayout(PageLayout):
         y = self.paragraph(doc.get('hint', ''), self.left, y, self.CONTENT_W, 13, SUBTLE, 22)
         self.exit_box(y - 10)
         return self.height - (config.SCREEN_H - config.HUD_BAR_H - config.PAGE_BOTTOM_PAD)   # 한 화면
+
+
+theme.register(sys.modules[__name__], {'dark': {'SUBTLE': (130, 138, 150)}, 'light': {'SUBTLE': (95, 99, 104)}})
+theme.register(HomeLayout, {
+    'dark': {'TEXT': (210, 214, 222), 'LINK': (110, 190, 255), 'VISITED': (170, 150, 220)},
+    'light': {'TEXT': (60, 64, 72), 'LINK': (26, 115, 232), 'VISITED': (121, 90, 180)},
+})

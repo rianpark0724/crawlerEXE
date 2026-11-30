@@ -32,17 +32,19 @@ zoom_target = None # 화면 확대용 텍스처 (처음 쓸 때 만든다)
 
 
 def load():
-    global pixel, font, glow_tex, disc_tex
+    global pixel, font, glow_tex, disc_tex, corner_tex
     pixel = load_image(os.path.join(config.IMAGE_DIR, 'pixel.png'))
     font = get_font(config.FONT_SIZE, 'mono')
     glow_tex = make_round(lambda d: max(0.0, 1 - d) ** 2, SDL_BLENDMODE_ADD)            # 빛: 가운데 밝고 가장자리로 사라짐
     disc_tex = make_round(lambda d: 1.0 if d < 0.94 else max(0.0, (1 - d) / 0.06), SDL_BLENDMODE_BLEND)   # 꽉 찬 원 (가장자리만 부드럽게)
+    corner_tex = make_round(lambda d: min(1.0, max(0.0, (d - 0.985) / 0.03)), SDL_BLENDMODE_BLEND)  # 원 '바깥'만 (둥근 모서리 덮개)
 
 
-glow_tex = disc_tex = None
+glow_tex = disc_tex = corner_tex = None
+ROUND_SIZE = 128                     # 둥근 텍스처 한 변 (make_round)
 
 
-def make_round(alpha_at, blend, size=128):
+def make_round(alpha_at, blend, size=ROUND_SIZE):
     # 흰 둥근 텍스처 하나: 가운데에서의 거리 d(0~1)마다 투명도 alpha_at(d). 그릴 때 색·투명도를 입혀 늘림
     buf = bytearray(size * size * 4)
     c = (size - 1) / 2
@@ -85,6 +87,36 @@ def fill_ellipse(x, y, rx, ry, color, alpha=1.0):
 def fill_disc(x, y, r, color, alpha=1.0):
     # 꽉 찬 원 (그림자 등 큰 원) — fill_circle과 같은 모양을 텍스처 한 장으로
     draw_round(disc_tex, x, y, r, color, alpha)
+
+
+def quarters(tex, x, y, w, h, r, color, alpha):
+    # 둥근 텍스처를 4분의 1씩 잘라 사각형(x, y 왼쪽 아래, w×h)의 네 모서리에 r×r로 붙임
+    SDL_SetTextureColorMod(tex, *color)
+    SDL_SetTextureAlphaMod(tex, int(255 * max(0.0, min(1.0, alpha))))
+    half = ROUND_SIZE // 2
+    top = config.SCREEN_H - (y + h)                       # SDL 좌표(y 아래로)의 위쪽 모서리
+    ri = int(r)
+    for sx, sy, dx, dy in ((0, 0, x, top), (half, 0, x + w - r, top), (0, half, x, top + h - r), (half, half, x + w - r, top + h - r)):
+        SDL_RenderCopy(p2d.renderer, tex, SDL_Rect(sx, sy, half, half), SDL_Rect(int(dx), int(dy), ri, ri))
+
+
+def fill_round_rect(x, y, w, h, r, color, alpha=1.0):
+    # 모서리가 둥근 꽉 찬 사각형 (S20 — 유튜브처럼 둥근 단추·칩). 겹치지 않게: 가운데 세로 띠 + 양옆 띠 + 모서리 4분의 1 원
+    r = int(max(0, min(r, w / 2, h / 2)))
+    if r < 2:
+        fill_rect(x, y, w, h, color, alpha)
+        return
+    fill_rect(x + r, y, w - 2 * r, h, color, alpha)
+    fill_rect(x, y + r, r, h - 2 * r, color, alpha)
+    fill_rect(x + w - r, y + r, r, h - 2 * r, color, alpha)
+    quarters(disc_tex, x, y, w, h, r, color, alpha)
+
+
+def round_corners(x, y, w, h, r, color):
+    # 이미 그린 사각형(사진 등)의 네 모서리를 바탕색 color로 덮어 둥글게 보이게 (바탕이 한 가지 색일 때)
+    r = int(max(0, min(r, w / 2, h / 2)))
+    if r >= 2:
+        quarters(corner_tex, x, y, w, h, r, color, 1.0)
 
 
 def get_font(size, kind='ui'):

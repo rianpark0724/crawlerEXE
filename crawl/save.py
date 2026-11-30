@@ -12,6 +12,7 @@ DEFAULT = {
     'runs': {},                   # 크롤러별로 한 판을 끝낸 횟수 {kind: n}
     'kind_best': {},              # 크롤러별 최고 기록 {kind: {score, grade, time}} — 설치 마법사 목록에 보임
     'seen': [],                   # 마주친 적 (도감 항목 이름, data/codex.json) — 처음 화면에 나타날 때 적음
+    'mode': 'dark',               # 화면 모드 (S20): dark / light(화이트, 어려움 → 점수 보너스) — 홈에서 바꿈
 }
 data = dict(DEFAULT)
 dev_unlock = [False]              # F12 임시 전체 해금 (저장 안 함)
@@ -66,6 +67,11 @@ def see(entry):
 def seen(entry):
     # 도감에 보일지 (F12 임시 해금 중엔 전부)
     return dev_unlock[0] or entry in data['seen']
+
+
+def set_mode(m):
+    data['mode'] = m
+    write()
 
 
 def set_kind(kind):

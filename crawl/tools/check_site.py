@@ -113,5 +113,53 @@ def main(site_id):
     return problems
 
 
+SITES = ['wiki', 'news', 'shop', 'video', 'mail', '404']
+
+
+def overview():
+    # 사이트 지도 한눈에 (S20): 사이트마다 문서 수 · 파란/빨간/낚시 링크 · 끊긴 링크(갈 문서가 없어 저절로 빨갛게 되는 것)
+    # · 파란 링크가 3개보다 적은 문서. 페이지를 늘리거나 다른 AI가 만든 문서를 받을 때 이걸로 먼저 확인한다
+    FULL = re.compile(r'\[\[([!~]?)([^\]|]+?)(?:\|(.+?))?\]\]')
+    total_broken = 0
+    print('%-6s %4s %6s %6s %6s %6s  %s' % ('사이트', '문서', '파란', '빨강', '낚시', '끊김', '파란 링크 3개 미만'))
+    broken_list = []
+    for sid in SITES:
+        with open(os.path.join(BASE, 'data', 'stages', sid + '.json'), encoding='utf-8') as f:
+            site = json.load(f)
+        folder = os.path.join(BASE, 'data', 'pages', site['pages_dir'])
+        docs = {}
+        for name in sorted(os.listdir(folder)):
+            if name.endswith('.json'):
+                with open(os.path.join(folder, name), encoding='utf-8') as f:
+                    doc = json.load(f)
+                docs[doc['title']] = doc
+        blue = red = bait = broken = 0
+        thin = []
+        for title, doc in docs.items():
+            n_blue = 0
+            for m in FULL.finditer(all_text(doc)):
+                mark, target = m.group(1), m.group(2)
+                if mark == '!':
+                    red += 1
+                elif mark == '~':
+                    bait += 1
+                elif target in docs:
+                    blue += 1
+                    n_blue += 1
+                else:
+                    broken += 1
+                    broken_list.append((sid, title, target))
+            if n_blue < 3:
+                thin.append('%s(%d)' % (title[:12], n_blue))
+        total_broken += broken
+        print('%-6s %4d %6d %6d %6d %6d  %s' % (sid, len(docs), blue, red, bait, broken, ', '.join(thin) or '-'))
+    if broken_list:
+        print('\n끊긴 링크 (사이트 · 문서 → 없는 대상):')
+        for sid, title, target in broken_list[:40]:
+            print('  %s · %s → %s' % (sid, title[:24], target))
+    return 1 if total_broken else 0
+
+
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else 'wiki'))
+    arg = sys.argv[1] if len(sys.argv) > 1 else 'wiki'
+    sys.exit(overview() if arg == 'all' else main(arg))

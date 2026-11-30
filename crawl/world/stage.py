@@ -9,7 +9,7 @@ import re
 from collections import deque
 
 import config
-from ui.draw import (draw_line, draw_rect, draw_circle, fill_rect, draw_static_text, get_image, text_width, fill_rect_rotated,
+from ui.draw import (fill_round_rect, round_corners, draw_line, draw_rect, draw_circle, fill_rect, draw_static_text, get_image, text_width, fill_rect_rotated,
                      new_canvas, render_into, copy_texture)
 from world.wiki_layout import WikiLayout
 from world.news_layout import NewsLayout
@@ -133,6 +133,15 @@ def fit_text(text, size, width):
     return text + '…'
 
 
+class Shifted:
+    # 카메라를 dy만큼 옮긴 것처럼 (호버 조작 줄이 아래에서 올라오는 연출 — 그리기 목록을 그대로 아래로 밀어 그림)
+    def __init__(self, camera, dy):
+        self.y = camera.y + dy
+
+    def to_screen(self, x, y):
+        return x, y - self.y
+
+
 class Page:
     def __init__(self, doc, titles, layout_cls=WikiLayout):
         # 문서 높이는 글 길이로 정한다: 아주 높은 페이지에 한 번 배치해 쓴 높이를 재고, 그 높이로 다시 배치
@@ -155,6 +164,9 @@ class Page:
         self.sub_spot = layout.sub_spot           # 구독 단추 자리 (동영상)
         self.short_cards = layout.short_cards     # 쇼츠 카드 (동영상) — 있으면 카메라가 카드 단위로 넘어감
         self.baits = layout.baits           # 낚시 링크 조각 (x, y, w, h, 낚시 번호)
+        self.hovers = layout.hovers         # 크롤러가 올라가면 반응하는 곳 (S20) — 카드 강조 · 플레이어 조작 줄
+        self.hover_k = [0.0] * len(self.hovers)   # 곳마다 반응 정도 0~1 (천천히 켜지고 꺼짐)
+        self.hover_point = None             # 크롤러 머리 (월드 좌표) — play_mode가 매 프레임 알려 줌
         self.deleted = doc.get('deleted', False)   # 삭제된 문서 (404): 위쪽 빨간 띠 + 가끔 지직거림
         self.darkness = doc.get('darkness', False) # 이 문서만 암흑 (보스 추격 페이지)
         self.trail = doc.get('trail')              # 빨간 '격리 경로' 링크의 대상 (보스 추격 — 이 링크를 따라가야 함)
@@ -218,6 +230,12 @@ class Page:
 
     def update(self, dt):
         self.time += dt
+        for i, hv in enumerate(self.hovers):           # 머리가 그 곳 안(+여유)에 있으면 k → 1, 나가면 → 0
+            x, y, w, h = hv['rect']
+            p, m = self.hover_point, config.HOVER_MARGIN
+            inside = p is not None and x - m <= p[0] <= x + w + m and y - m <= p[1] <= y + h + m
+            step = dt / config.HOVER_FADE
+            self.hover_k[i] = min(1.0, self.hover_k[i] + step) if inside else max(0.0, self.hover_k[i] - step)
         for part in self.parts:
             part.update(dt)
         for group in self.groups.values():
@@ -265,25 +283,61 @@ class Page:
             if item[2] < bottom or item[1] > top:            # 화면 밖은 그리지 않는다
                 continue
             self.draw_item(item, camera, a)
+        self.draw_hovers(camera, bottom, top, a)
         self.draw_over(camera, bottom, top)
 
-    def draw_item(self, item, camera, a):
-        # 그리기 목록의 한 줄 (글 · 선 · 사각 · 채움 · 그림 · 링크 · 낚시 · 목표)
+    def draw_hovers(self, camera, bottom, top, a):
+        # 크롤러가 올라간 곳 (S20): 카드 = 둥근 옅은 바탕을 깔고 카드를 그 위에 다시 그림,
+        # 플레이어 = 아래쪽 그늘 + 조작 줄(재생 막대·단추)이 조금 아래에서 올라오며 나타남
+        for hv, k in zip(self.hovers, self.hover_k):
+            x, y, w, h = hv['rect']
+            if k <= 0.01 or y + h < bottom or y > top:
+                continue
+            e = 1 - (1 - k) ** 3                          # 빨리 시작해 부드럽게 멈춤
+            if hv['kind'] == 'card':
+                p = config.HOVER_PAD
+                fill_round_rect(x - p, y - p - camera.y, w + 2 * p, h + 2 * p, config.HOVER_R, self.style.HOVER, e)
+                bg = tuple(int(b + (c - b) * e) for b, c in zip(self.style.BG, self.style.HOVER))
+                for it in hv['items']:
+                    if it[0] == 'corners':
+                        cx, cy, cw, ch, r = it[3:8]
+                        round_corners(cx, cy - camera.y, cw, ch, r, bg)   # 사진 모서리 덮개도 강조 바탕색으로
+                    else:
+                        self.draw_item(it, camera, a)
+                for it in hv['overlay']:                  # 호버할 때만 보이는 것 (⋮ 단추)
+                    self.draw_item(it, camera, a, e)
+            else:
+                for i in range(config.HOVER_SHADE_STEPS):   # 아래쪽 그늘: 아래로 갈수록 진하게
+                    sh = config.HOVER_SHADE_H / config.HOVER_SHADE_STEPS
+                    fill_rect(x, y + i * sh - camera.y, w, sh, (0, 0, 0), 0.5 * e * (1 - i / config.HOVER_SHADE_STEPS))
+                cam = Shifted(camera, (1 - e) * config.HOVER_RISE)
+                for it in hv['overlay']:
+                    self.draw_item(it, cam, a, e)
+
+    def draw_item(self, item, camera, a, fade=1.0):
+        # 그리기 목록의 한 줄 (글 · 선 · 사각 · 채움 · 둥근 채움 · 모서리 덮개 · 그림 · 링크 · 낚시 · 목표)
+        # fade: 나타나는 중인 것(호버 조작 줄)의 투명도 — 채움까지 같이 흐려짐
         if True:
             kind = item[0]
             if kind == 'text':
                 x, y, text, size, font, color = item[3:]
                 sx, sy = camera.to_screen(x, y)
-                draw_static_text(sx, sy, text, size, color, a, font)
+                draw_static_text(sx, sy, text, size, color, a * fade if fade < 1 else a, font)
             elif kind == 'line':
                 x1, y1, x2, y2, width, color = item[3:]
-                draw_line(x1, y1 - camera.y, x2, y2 - camera.y, width, color, a)
+                draw_line(x1, y1 - camera.y, x2, y2 - camera.y, width, color, a * fade if fade < 1 else a)
             elif kind == 'rect':
                 x, y, w, h, color = item[3:]
                 draw_rect(x, y - camera.y, w, h, 1, color, a)
             elif kind == 'fill':
                 x, y, w, h, color = item[3:]
-                fill_rect(x, y - camera.y, w, h, color)
+                fill_rect(x, y - camera.y, w, h, color, fade)
+            elif kind == 'round':
+                x, y, w, h, r, color = item[3:]
+                fill_round_rect(x, y - camera.y, w, h, r, color, fade)
+            elif kind == 'corners':
+                x, y, w, h, r, color = item[3:]
+                round_corners(x, y - camera.y, w, h, r, color)
             elif kind == 'image':
                 x, y, w, h, name = item[3:]
                 self.draw_image(x, y - camera.y, w, h, name, a)

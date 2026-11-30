@@ -17,6 +17,7 @@
     "@tutorial",
     "@install",
     "@codex",
+    "@mode",
     "@quit"
   ],
   "pages": {}

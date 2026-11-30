@@ -216,6 +216,50 @@ def fill_rect(x, y, w, h, color=config.COLOR_WHITE, alpha=1.0):
         cur.fill((int(color[0] * alpha), int(color[1] * alpha), int(color[2] * alpha)), r, special_flags=pygame.BLEND_ADD)
 
 
+def fill_round_rect(x, y, w, h, r, color, alpha=1.0):
+    # 모서리가 둥근 꽉 찬 사각형 (S20 — 유튜브처럼 둥근 단추·칩) — pygame 사각형의 border_radius
+    if w <= 0 or h <= 0 or alpha <= 0.004:
+        return
+    rr = rect_of(x, y, w, h)
+    rad = int(max(0, min(r, w / 2, h / 2)) * S)
+    if alpha >= 0.95:
+        pygame.draw.rect(cur, color, rr, border_radius=rad)
+    else:
+        c = rgba(color, alpha)
+        alpha_shape(rr.x, rr.y, rr.w, rr.h, lambda s, ox, oy: pygame.draw.rect(s, c, rr.move(-ox, -oy), border_radius=rad))
+
+
+corner_cache = {}        # (반지름 px, 색) → 모서리 덮개 4장
+
+
+def corner_pieces(rad, color):
+    # 원 '바깥'만 색칠한 덮개 (4배로 그려 부드럽게 줄임) → 왼위·오위·왼아·오아 네 조각
+    key = (rad, color)
+    if key not in corner_cache:
+        if len(corner_cache) > 200:
+            corner_cache.clear()
+        n = rad * 2 * 4
+        big = pygame.Surface((n, n), pygame.SRCALPHA)
+        big.fill((color[0], color[1], color[2], 255))
+        pygame.draw.circle(big, (color[0], color[1], color[2], 0), (n / 2, n / 2), n / 2)
+        small = pygame.transform.smoothscale(big, (rad * 2, rad * 2))
+        corner_cache[key] = [small.subsurface((sx, sy, rad, rad)).copy() for sx, sy in ((0, 0), (rad, 0), (0, rad), (rad, rad))]
+    return corner_cache[key]
+
+
+def round_corners(x, y, w, h, r, color):
+    # 이미 그린 사각형(사진 등)의 네 모서리를 바탕색 color로 덮어 둥글게 보이게 (바탕이 한 가지 색일 때)
+    rr = rect_of(x, y, w, h)
+    rad = int(max(0, min(r, w / 2, h / 2)) * S)
+    if rad < 2:
+        return
+    tl, tr, bl, br = corner_pieces(rad, tuple(color))
+    cur.blit(tl, (rr.left, rr.top))
+    cur.blit(tr, (rr.right - rad, rr.top))
+    cur.blit(bl, (rr.left, rr.bottom - rad))
+    cur.blit(br, (rr.right - rad, rr.bottom - rad))
+
+
 def corners(cx, cy, w, h, angle):
     c, s = math.cos(angle), math.sin(angle)
     return [px(cx + lx * c - ly * s, cy + lx * s + ly * c) for lx, ly in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]

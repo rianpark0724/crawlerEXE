@@ -5,8 +5,10 @@
 #             몇 초마다 맨 앞 창이 빠지고 다음 사이트가 앞으로 옴. 뒤쪽 창의 제목줄을 디디면 그 사이트가 앞으로
 import math
 import random
+import sys
 
 import config
+from world import theme
 from ui.draw import (fill_rect, draw_rect, draw_static_text, text_width, new_canvas, render_into, copy_texture,
                      draw_line, fill_circle)
 
@@ -25,6 +27,9 @@ def mix(c, k):
 
 SHADOW_LOGO = mix(config.COLOR_BG, 0.35)
 SHADOW_WIN = mix(config.COLOR_BG, 0.4)
+# 사이트 창 더미의 창틀 색 (화면 모드에 따라 바뀜 — 맨 아래 theme.register)
+WIN_BAR, WIN_BAR_BACK = (34, 37, 46), (26, 28, 35)     # 제목줄 (맨 앞 창 / 뒤 창)
+WIN_LABEL, WIN_URL, WIN_EDGE = (190, 196, 206), (120, 128, 140), (70, 76, 90)
 # 5×7 블록 글꼴 (로고 글자만) — 줄마다 '#'이 블록
 GLYPHS = {
     'C': ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
@@ -242,18 +247,28 @@ class SiteStack:
             fill_rect(x, y, w, self.view_h, config.COLOR_BG, alpha)
         bh = config.HOME_BAR_H
         by = y + self.view_h
-        fill_rect(x, by, w, bh, (34, 37, 46) if front else (26, 28, 35), alpha)   # 제목줄
+        fill_rect(x, by, w, bh, WIN_BAR if front else WIN_BAR_BACK, alpha)   # 제목줄
         for j, c in enumerate(((255, 95, 87), (254, 188, 46), (40, 200, 64))):   # 창 단추 셋
             fill_circle(x + 12 + j * 14, by + bh / 2, 4, c, alpha)
         label = '%02d  %s' % (i + 1, name)
-        draw_static_text(x + 62, by + bh / 2 - 8, label, 14, ORANGE if front else (190, 196, 206), alpha, 'bold')
+        draw_static_text(x + 62, by + bh / 2 - 8, label, 14, ORANGE if front else WIN_LABEL, alpha, 'bold')
         ux = x + 62 + text_width(label, 14, 'bold') + 12
         url = 'crawl:/' + url
         while url and ux + text_width(url + '…', 12) > x + w - 10:          # 긴 주소(기사 제목)는 끝을 …로
             url = url[:-1]
         if url != 'crawl:/' + self.sites[i][1]:
             url += '…'
-        draw_static_text(ux, by + bh / 2 - 7, url, 12, (120, 128, 140), alpha, 'ui')
-        draw_rect(x, y, w, h, 1, (70, 76, 90), alpha)
+        draw_static_text(ux, by + bh / 2 - 7, url, 12, WIN_URL, alpha, 'ui')
+        draw_rect(x, y, w, h, 1, WIN_EDGE, alpha)
         if front:                                                # 맨 앞 창: 아래쪽 진행 막대 (다음 창까지)
             fill_rect(x, y, w * min(1.0, self.t / config.HOME_CYCLE), 2, ORANGE, alpha)
+
+
+theme.register(sys.modules[__name__], {
+    'dark': {'SHADOW_LOGO': mix(theme.GLOBAL['dark']['COLOR_BG'], 0.35), 'SHADOW_WIN': mix(theme.GLOBAL['dark']['COLOR_BG'], 0.4),
+             'WIN_BAR': (34, 37, 46), 'WIN_BAR_BACK': (26, 28, 35), 'WIN_LABEL': (190, 196, 206), 'WIN_URL': (120, 128, 140),
+             'WIN_EDGE': (70, 76, 90)},
+    'light': {'SHADOW_LOGO': mix(theme.GLOBAL['light']['COLOR_BG'], 0.2), 'SHADOW_WIN': mix(theme.GLOBAL['light']['COLOR_BG'], 0.12),
+              'WIN_BAR': (236, 238, 242), 'WIN_BAR_BACK': (224, 227, 232), 'WIN_LABEL': (70, 76, 88), 'WIN_URL': (110, 116, 128),
+              'WIN_EDGE': (196, 200, 208)},
+})

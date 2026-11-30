@@ -239,7 +239,7 @@ def draw_tri_segment(x, y, size, angle, ghost=False, along=1.0, across=1.0, flas
         nx, ny = (y2 - y1) / edge, -(x2 - x1) / edge
         lit = (nx * lx + ny * ly + 1) / 2
         f = config.EDGE_DARK + (1 - config.EDGE_DARK) * lit
-        draw_line(x1, y1, x2, y2, 1, tuple(int(v * f) for v in config.COLOR_WHITE), a)
+        draw_line(x1, y1, x2, y2, 1, tuple(int(v * f) for v in config.COLOR_OUTLINE), a)
     if flash > 0:
         fill_triangle(*pts, color=config.COLOR_RED, alpha=0.8 * flash)
     for k in range(min(dots, 6)):                                                   # 저장된 데이터 조각 (작은 세모라 6개까지)

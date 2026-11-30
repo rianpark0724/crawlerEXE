@@ -588,7 +588,7 @@ class Body:
                 ax, ay = camera.to_screen(a.x + a.ox, a.y + a.oy)
                 bx, by = camera.to_screen(b.x + b.ox, b.y + b.oy)
                 draw_line(ax, ay + self.seg_h(i - 1) * config.VIEW_TILT,
-                          bx, by + self.seg_h(i) * config.VIEW_TILT, 1, config.COLOR_WHITE, config.WAVE_LINK_ALPHA)
+                          bx, by + self.seg_h(i) * config.VIEW_TILT, 1, config.COLOR_OUTLINE, config.WAVE_LINK_ALPHA)
         # 3. 마디: 꼬리부터 그려서 머리가 맨 위에 오게 한다. 몸은 height(+점프 높이)만큼 떠 있으니 그만큼 화면 위로
         for i in range(len(self.segs) - 1, -1, -1):
             seg = self.segs[i]
@@ -652,7 +652,7 @@ def draw_segment(x, y, size, angle, ghost=False, along=1.0, across=1.0, flash=0.
         nx, ny = (y2 - y1) / edge, -(x2 - x1) / edge          # 변의 바깥쪽 방향 (단위 벡터)
         lit = (nx * lx + ny * ly + 1) / 2                     # 빛을 받는 정도 0(등진 쪽) ~ 1(정면)
         f = config.EDGE_DARK + (1 - config.EDGE_DARK) * lit   # 밝기 배율
-        color = (int(config.COLOR_WHITE[0] * f), int(config.COLOR_WHITE[1] * f), int(config.COLOR_WHITE[2] * f))
+        color = (int(config.COLOR_OUTLINE[0] * f), int(config.COLOR_OUTLINE[1] * f), int(config.COLOR_OUTLINE[2] * f))
         draw_line(x1, y1, x2, y2, 1, color, a)
     if flash > 0:
         fill_rect_rotated(x, y, w, hgt, angle, config.COLOR_RED, 0.8 * flash)   # 피격: 빨갛게 번쩍
