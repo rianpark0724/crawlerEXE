@@ -35,16 +35,22 @@ def main():
             '--name', name, '--noconfirm', '--clean', '--windowed', '--onedir',
             '--paths', ROOT,                          # 데모 시작점이 main.py를 찾도록
             '--hidden-import', 'main',
-            '--distpath', 'dist', '--workpath', os.path.join(WORK, name), '--specpath', WORK,
+            '--distpath', os.path.join(WORK, 'dist'), '--workpath', os.path.join(WORK, name), '--specpath', WORK,
             '--collect-all', 'sdl2dll',               # SDL2·이미지·글꼴·소리 DLL
             '--collect-data', 'pico2d']               # pico2d 기본 글꼴
     args += data('assets', 'assets')
     args += data('data/pages', 'data/pages')
     args += data('data/stages', 'data/stages')
+    args += data('data/texts', 'data/texts')                 # 게임 속 글 (S20, world/texts.py)
     args += data('data/codex.json', 'data')
     subprocess.run(args, check=True)
-    shutil.copy('README.md', os.path.join('dist', name, 'README.md'))
-    zip_path = shutil.make_archive(os.path.join('dist', name), 'zip', 'dist', name)
+    # exe 폴더는 OneDrive 밖(WORK/dist)에 만들고 결과만 dist/로 — OneDrive가 예전 빌드 폴더를 클라우드 자리표시로 바꿔 두면
+    # PyInstaller가 그 폴더를 지우지 못해 빌드가 실패함. 옮길 때는 덮어쓰기 (지우지 않음)
+    built = os.path.join(WORK, 'dist', name)
+    shutil.copy('README.md', os.path.join(built, 'README.md'))
+    os.makedirs('dist', exist_ok=True)
+    zip_path = shutil.make_archive(os.path.join('dist', name), 'zip', os.path.join(WORK, 'dist'), name)
+    shutil.copytree(built, os.path.join('dist', name), dirs_exist_ok=True)
     print('done:', os.path.abspath(os.path.join('dist', name, name + '.exe')))
     print('zip :', os.path.abspath(zip_path))
 
