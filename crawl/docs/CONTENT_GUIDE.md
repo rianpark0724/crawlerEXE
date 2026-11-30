@@ -136,6 +136,33 @@
 `description` [문단], `comments` [{ `user`, `time`, `text`, `likes` }], `up_next` [{ `title`("[[영상 제목]]"), `channel`, `views`, `image`, `duration` }], `shorts` [{ `title`, `image`(9:16), `views` }].
 
 쇼츠 (`"kind": "shorts"`): `cards` [{ `image`(9:16), `channel`, `title`, `tags`, `full`("[[시청 페이지|▶ 전체 동영상 보기]]"), `likes`, `comments` }].
+카드에 `comment_list` [{ `user`, `time`, `text`, `likes` }]를 넣으면 그 카드 옆에 댓글 창이 열린다. 댓글 `text`의 `[[링크]]`는 먹을 수 있다. 창에는 댓글 4~5개(짧으면 더)까지 보인다.
+
+영상 카드 (아래 세 화면이 함께 씀):
+```json
+{ "title": "[[영상 제목]]", "image": "video/xxx.png", "channel": "채널 이름", "views": "조회수 87만회", "date": "3일 전", "duration": "18:24" }
+```
+- `title`: 그 제목의 시청 페이지가 사이트에 있으면 파란 링크, 없으면 보통 글 (나중에 문서를 만들면 저절로 링크).
+- `channel`: 같은 이름의 채널 문서가 있으면 저절로 채널 링크가 된다 (시청 페이지의 `channel`도 같음).
+
+홈 피드 (`"kind": "home"`, 사이트에 하나 — 시작 문서):
+```json
+{
+  "title": "W·E·B 튜브 홈", "kind": "home", "guide_on": "홈",
+  "chips": ["전체", "음악", "게임"],
+  "ad": { "title": "광고 제목", "image": "...", "channel": "광고주", "cta": "자세히 알아보기" },
+  "videos": [ 영상 카드, ... ],
+  "shorts": [ { "title": "[[쇼츠 문서 제목]]", "image": "video/....png", "views": "조회수 88만회" } ],
+  "more": [ 영상 카드, ... ]
+}
+```
+- **목표 영상(스테이지 `targets`)은 홈 피드에 올리지 않는다** — 시작 문서에서 바로 가면 목표로 뽑히지 않는다.
+
+구독 (`"kind": "subs"`, title "구독"): `guide_on`("구독"), `heading`("최신순"), `videos` [영상 카드].
+
+채널 (`"kind": "channel"`): `title`(= 채널 이름, 다른 곳의 `channel` 글과 똑같이), `handle`("@아이디"), `subs`("구독자 38.2만명"), `count`("동영상 412개"),
+`about`(소개 한두 문장), `banner` { `image`: 그 채널 영상 그림, `crop`: [왼쪽 비율, 위 비율] — 16:9 그림에서 가로 띠를 잘라 배너로 }, `section`?("동영상"), `videos` [영상 카드].
+- 왼쪽 안내 바의 구독 채널 목록은 코드(`world/video_layout.py`의 `SUBSCRIBED`)에 있다. 새 채널을 안내 바에도 넣으려면 그 목록에 이름을 더해 달라고 요청한다.
 
 ### 4.5 메일 (`data/pages/mail/`)
 목록 (`"kind": "list"`): `title`(폴더 이름과 같게 — "받은편지함" 등), `folder`, `tab`?("기본"/"프로모션"/"소셜"), `count`,
