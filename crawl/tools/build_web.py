@@ -151,6 +151,86 @@ def remove(path):
         shutil.rmtree(path, onerror=unlock)
 
 
+# ── 로딩 화면 꾸미기: pygbag 기본 페이지(회색·하늘색 바탕, 초록 상자, 영어 안내)를 게임 모양으로 ──
+BRAND_CSS = """
+    <style>
+        html, body { background: #0e1016 !important; color: #d2d6de; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; }
+        #brand { position: fixed; inset: 0 0 18% 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                 z-index: 1; pointer-events: none; text-align: center; }
+        #brand .logo { font: 900 clamp(44px, 11vw, 120px)/1 'Consolas', 'Courier New', monospace; color: #ff9628; letter-spacing: 0.08em;
+                       text-shadow: 4px 4px 0 #2a1608, 0 0 24px rgba(255, 150, 40, 0.25); }
+        #brand .logo span { color: #6ebeff; font-size: 0.55em; }
+        #brand .tag { margin-top: 14px; color: #828a96; font-size: clamp(13px, 2.4vw, 17px); }
+        #brand .crawler { margin: 26px auto 0; display: flex; gap: 6px; }
+        #brand .crawler i { width: 18px; height: 18px; background: #26304a; border: 2px solid #4a5a80; display: block;
+                            animation: hop 0.9s ease-in-out infinite; }
+        #brand .crawler i:first-child { background: #26304a; box-shadow: inset -4px 4px 0 #ff9628; }
+        #brand .crawler i:nth-child(2) { animation-delay: 0.12s; } #brand .crawler i:nth-child(3) { animation-delay: 0.24s; }
+        @keyframes hop { 50% { transform: translateY(-6px); } }
+        #transfer { position: fixed; left: 0; right: 0; bottom: 16%; z-index: 2; display: block !important; }
+        #status { color: #9aa2ae !important; margin: 0 0 8px 0 !important; font-weight: normal !important; font-size: 14px; display: block !important; }
+        #progress { display: block; margin: 0 auto; width: 70vw !important; max-width: 360px !important; height: 8px !important; accent-color: #ff9628; }
+        #infobox { left: 50% !important; top: auto !important; bottom: 25% !important; transform: translateX(-50%); white-space: nowrap;
+                   background: #1a1d26 !important; color: #ffb060 !important; border: 2px solid #ff9628; border-radius: 6px;
+                   font-weight: bold; font-size: 17px; padding: 14px 28px !important; box-shadow: 0 0 30px rgba(255, 150, 40, 0.25); }
+    </style>
+"""
+BRAND_HTML = """
+    <div id="brand">
+        <div class="logo">CRAWL<span>.EXE</span></div>
+        <div class="tag">웹페이지 위를 기어 다니며 링크를 먹고 사는 것</div>
+        <div class="crawler"><i></i><i></i><i></i></div>
+    </div>
+"""
+
+
+def ascii_py(s):
+    # 한글을 파이썬 문자열 안의 유니코드 탈출 표기(역슬래시 u + 16진수 넷)로 — 화면엔 그대로 한글로 나옴
+    return s.encode('unicode_escape').decode('ascii')
+
+
+def brand_page(path):
+    # 빌드된 index.html을 고친다 (pygbag 템플릿은 그대로 두고 글·색·모양만)
+    with open(path, encoding='utf-8') as f:
+        html = f.read()
+    swaps = [
+        ('platform.document.body.style.background = "#7f7f7f"', 'platform.document.body.style.background = "#0e1016"'),
+        # 페이지 속 '파이썬 코드'의 글은 pygbag이 파이썬에 넘길 때 한글이 깨짐 → 아스키 글자(유니코드 탈출 표기)로만 적음 (ascii_py)
+        ('msg  = "Ready to start ! Please click/touch page"', 'msg  = "' + ascii_py('▶  화면을 눌러 크롤링 시작') + '"'),
+        ('platform.window.infobox.innerText = f"installing {pkg}"',
+         'platform.window.infobox.innerText = "' + ascii_py('준비하는 중… ') + '" + str(pkg)'),
+        # 게임이 시작되면 로고 화면을 숨김 — 화면 크기 맞추기(window_resize) '다음'에, 실패해도 넘어가게
+        # (앞에 두었다가 실패하면 크기 맞추기가 안 돼 PC에서 화면이 반 크기로 쪼그라들었음)
+        ('    platform.window.window_resize()\n',
+         '    platform.window.window_resize()\n    try:\n        platform.window.brand.style.display = "none"\n'
+         '    except Exception:\n        pass\n'),
+        ('<div id="infobox">Loading, please wait ...</div>', '<div id="infobox">불러오는 중…</div>'),
+        ('<div class="emscripten" id="status">Downloading...</div>', '<div class="emscripten" id="status">웹페이지를 내려받는 중…</div>'),
+        ('</head>', BRAND_CSS + '</head>'),
+        ('<body>\n', '<body>\n' + BRAND_HTML),
+        # 한글이 깨지지 않게: 글자 인코딩 선언을 맨 앞에 (원래는 긴 스크립트 뒤에 있어 브라우저가 늦게 봄)
+        ('<html lang="en-us">', '<html lang="ko"><meta charset="UTF-8">'),
+    ]
+    for a, b in swaps:
+        if a not in html:
+            print('brand: 못 찾음 —', a[:50])
+            continue
+        html = html.replace(a, b, 1)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(html)
+
+
+def make_favicon(folder):
+    # 탭 아이콘: 남색 네모 마디 셋 + 주황 눈 (pygame 기본 아이콘 대신) — pygbag이 앱 폴더 것을 안 쓰므로 빌드 결과에 덮어씀
+    import pygame
+    surf = pygame.Surface((96, 96), pygame.SRCALPHA)
+    for i, (x, y) in enumerate(((58, 14), (34, 38), (10, 62))):
+        pygame.draw.rect(surf, (74, 90, 128), (x - 2, y - 2, 28, 28))
+        pygame.draw.rect(surf, (38, 48, 74), (x, y, 24, 24))
+    pygame.draw.rect(surf, (255, 150, 40), (68, 18, 10, 10))
+    pygame.image.save(surf, os.path.join(folder, 'favicon.png'))
+
+
 def main():
     remove(STAGE)
     os.makedirs(STAGE)
@@ -162,6 +242,8 @@ def main():
     subprocess.run([sys.executable, '-m', 'pygbag', '--build', '--title', 'CRAWL.EXE', STAGE], check=True, env=env)
     remove(OUT)
     shutil.copytree(os.path.join(STAGE, 'build', 'web'), OUT)
+    brand_page(os.path.join(OUT, 'index.html'))
+    make_favicon(OUT)
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs)
     print('done: %s (%.1f MB)' % (OUT, size / 1e6))
     if 'serve' in sys.argv[1:]:
