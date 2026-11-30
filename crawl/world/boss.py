@@ -15,6 +15,7 @@ import random
 
 import config
 import sound
+from world import texts
 from ui.draw import (fill_rect, draw_rect, draw_line, draw_circle, fill_circle, fill_rect_rotated, draw_rect_rotated, fill_ellipse,
                      draw_static_text, text_width, blend_add, new_canvas, render_into, draw_disc, draw_glow, fill_disc,
                      fill_triangle)
@@ -119,7 +120,8 @@ class CoreLayout(PageLayout):
                       (200, 160, 30) if k % 2 else (20, 20, 20))
         self.fill(0, top - 40, config.SCREEN_W, 40, (40, 14, 18))
         self.text_mid(24, top - 20, 'antivirus.core', 15, 'bold', RED)
-        self.text_mid(190, top - 20, '실시간 보호 켜짐 — 알 수 없는 크롤러가 감지되었습니다. 격리를 시작합니다.', 13, 'ui', (220, 180, 180))
+        self.text_mid(190, top - 20, texts.get('boss', 'banner', '실시간 보호 켜짐 — 알 수 없는 크롤러가 감지되었습니다. 격리를 시작합니다.'),
+                      13, 'ui', (220, 180, 180))
         self.exit_box(60)
         return self.height - (config.SCREEN_H - config.HUD_BAR_H - config.PAGE_BOTTOM_PAD)   # 페이지 높이 = 한 화면
 
@@ -1045,7 +1047,7 @@ class VaccineCore:
         fill_rect(x, y + h - 26, w, 26, (60, 50, 10))
         draw_static_text(x + 10, y + h - 20, 'overload.exe', 14, (255, 220, 80), 1.0, 'bold')
         draw_static_text(x + w - 60, y + h - 20, '실행 중', 12, (220, 200, 140))
-        logs = ['코어 접속 ... 완료', '격리 엔진에 데이터 주입', '보호 단계 무력화 중', '과부하!']
+        logs = texts.get('boss', 'overload_log', ['코어 접속 ... 완료', '격리 엔진에 데이터 주입', '보호 단계 무력화 중', '과부하!'])
         for i, line in enumerate(logs[:1 + int(k * 3.5)]):
             draw_static_text(x + 12, y + h - 46 - i * 14, line, 11, (230, 220, 190), 0.9)
         fill_rect(x + 12, y + 10, w - 24, 12, (50, 45, 20))
@@ -1315,8 +1317,8 @@ class VaccineCore:
         if random.random() < 0.25:                                      # 글씨를 가르는 지직 띠
             gy = y + random.uniform(0, size)
             fill_rect(x - 20, gy, w + 40, random.uniform(2, 6), (0, 0, 0), a)
-        line1 = 'FATAL ERROR 0x0BAD_C0DE — 격리 엔진이 깨어났습니다'
-        line2 = '알 수 없는 크롤러를 격리합니다'
+        line1 = texts.get('boss', 'intro_error', 'FATAL ERROR 0x0BAD_C0DE — 격리 엔진이 깨어났습니다')
+        line2 = texts.get('boss', 'intro_sub', '알 수 없는 크롤러를 격리합니다')
         draw_static_text((config.SCREEN_W - text_width(line1, 16, 'mono')) / 2, y - 30, line1, 16, (255, 120, 120), a, 'mono')
         draw_static_text((config.SCREEN_W - text_width(line2, 14)) / 2, y - 54, line2, 14, (220, 200, 200), a * (0.6 + 0.4 * (int(t * 5) % 2)))
 
@@ -1331,7 +1333,7 @@ class VaccineCore:
         if u < 0.85 or int(self.escape * 20) % 2 == 0:
             fill_rect_rotated(sx, sy, size, size, math.pi / 4 + u * 6, RED if u > 0.4 else WHITE)
         if u > 0.6:                                                        # 경고창 '격리 실패 — 긴급 백업'
-            msg = '격리 실패 — 긴급 백업 시작'
+            msg = texts.get('boss', 'escape', '격리 실패 — 긴급 백업 시작')
             w = text_width(msg, 16, 'bold') + 30
             fill_rect(sx - w / 2, sy + 90, w, 34, (40, 8, 10), 0.9)
             draw_rect(sx - w / 2, sy + 90, w, 34, 1, RED)
@@ -1461,13 +1463,14 @@ class VaccineCore:
         draw_static_text(x + 140, y + 11, '보호 단계', 12, (220, 180, 180))
         need = self.need()
         if self.hidden or self.escape is not None:
-            msg = '추적 중 — 빨간 격리 경로를 따라가세요'
+            msg = texts.get('boss', 'panel_chase', '추적 중 — 빨간 격리 경로를 따라가세요')
         elif self.dying is not None:
-            msg = '격파!'
+            msg = texts.get('boss', 'panel_defeated', '격파!')
         elif self.overload is not None:
-            msg = '과부하!' if self.overload['done'] else 'overload.exe 실행 중'
+            msg = texts.get('boss', 'panel_overload', '과부하!') if self.overload['done'] else texts.get('boss', 'panel_running', 'overload.exe 실행 중')
         else:
-            msg = '과부하 링크!' if self.gold is not None else '데이터 %d/%d' % (min(self.bits, need), need)
+            msg = texts.get('boss', 'panel_gold', '과부하 링크!') if self.gold is not None else \
+                texts.get('boss', 'panel_data', '데이터 %d/%d') % (min(self.bits, need), need)
         mw = text_width(msg, 13, 'bold') + 20
         fill_rect(x + w + 4, y, mw, 36, (8, 12, 18), 0.85)                   # 구멍 위에서도 읽히게 어두운 바탕
         draw_static_text(x + w + 14, y + 11, msg, 13, (255, 220, 80) if self.gold is not None else (150, 230, 255), 1.0, 'bold')

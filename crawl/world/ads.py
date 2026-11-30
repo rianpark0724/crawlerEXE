@@ -5,6 +5,7 @@ import math
 import random
 
 import config
+from world import texts
 from ui.draw import fill_rect, draw_rect, draw_line, draw_static_text, text_width
 from world.enemies import ProtectedBlock
 
@@ -22,7 +23,7 @@ class Ad(ProtectedBlock):
         w, h = config.AD_W, config.AD_H
         self.x, self.y, self.w, self.h = x - w / 2, y - h / 2, w, h
         self.state, self.t = 'warn', 0.0
-        self.lines = random.choice(AD_LINES)
+        self.lines = random.choice(texts.get('ads', 'lines', AD_LINES))   # 글: data/texts/ads.json
         self.close_n = 0                     # 닫기 칸을 디딘 횟수
         self.close_t = 0.0                   # 마지막으로 닫기 칸을 디딘 시각 (t 기준)
 
@@ -99,7 +100,8 @@ class Ad(ProtectedBlock):
         draw_static_text(x + (w - text_width(bottom, 15)) / 2, y + h * 0.32, bottom, 15, config.COLOR_WHITE, alpha)
         bw = 110                                                  # 가짜 버튼
         fill_rect(x + (w - bw) / 2, y + 12, bw, 22, AD_PINK, alpha)
-        draw_static_text(x + (w - text_width('자세히 보기', 13)) / 2, y + 15, '자세히 보기', 13, config.COLOR_WHITE, alpha)
+        button = texts.get('ads', 'button', '자세히 보기')
+        draw_static_text(x + (w - text_width(button, 13)) / 2, y + 15, button, 13, config.COLOR_WHITE, alpha)
         if self.state == 'stay':
             # 닫기 칸: 회색 상자 + X (선으로). 디딘 만큼 주황으로 채워짐
             bx, by, bs, _ = self.close_rect()

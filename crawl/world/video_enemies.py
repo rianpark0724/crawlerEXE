@@ -6,6 +6,7 @@ import random
 import config
 import sound
 from world import theme
+from world import texts
 LIKE_LIGHT = (232, 40, 80)       # 화이트 모드의 더블탭 하트
 from ui.draw import draw_icon, fill_rect, draw_rect, draw_line, draw_circle, fill_circle, draw_static_text, text_width, get_image
 
@@ -56,7 +57,7 @@ class AdWall:
         fill_rect(0, sy, config.SCREEN_W * k, 4, YELLOW)
         fill_rect(0, sy + self.h - 2, config.SCREEN_W, 2, YELLOW)
         left = config.ADBAR_TIME - (self.t if self.state == 'wall' else 0)
-        label = '광고 · 건너뛸 수 없음  0:%02d' % math.ceil(left)
+        label = texts.get('video', 'ad_bar', '광고 · 건너뛸 수 없음  0:%02d') % math.ceil(left)
         for x in range(40, config.SCREEN_W, 420):
             fill_rect(x, sy + 9, 34, 16, YELLOW)
             draw_static_text(x + 4, sy + 10, 'AD', 12, (0, 0, 0), 1.0, 'bold')
@@ -173,7 +174,7 @@ class MiniWindow:
         fill_rect(x, y, w, h, (20, 20, 20), a)
         draw_thumb(self.image, x, y, w, h - 24, a)
         fill_rect(x, y + h - 24, w, 24, (33, 33, 33), a)
-        draw_static_text(x + 8, y + h - 19, '미니 플레이어', 12, (240, 240, 240), a, 'bold')
+        draw_static_text(x + 8, y + h - 19, texts.get('video', 'mini_player', '미니 플레이어'), 12, (240, 240, 240), a, 'bold')
         draw_line(x + w - 18, y + h - 18, x + w - 8, y + h - 8, 2, (240, 240, 240), a)   # ×
         draw_line(x + w - 18, y + h - 8, x + w - 8, y + h - 18, 2, (240, 240, 240), a)
         fill_rect(x, y, w * (0.3 + 0.1 * math.sin(self.t)), 3, config.SHORT_BAR_COLOR, a)
@@ -282,8 +283,9 @@ class Autoplay:
         w, h = config.AUTO_W, config.AUTO_H
         fill_rect(x - 3, y - 3, w + 6, h + 6, (0, 0, 0), 0.5)
         fill_rect(x, y, w, h, (33, 33, 33), 0.96)
-        draw_static_text(x + 14, y + h - 24, '다음 동영상', 12, (170, 170, 170))
-        draw_static_text(x + 14, y + h - 46, cut_text(c['title'] or '추천 동영상', 14, w - 100), 14, (241, 241, 241), 1.0, 'bold')
+        draw_static_text(x + 14, y + h - 24, texts.get('video', 'autoplay_next', '다음 동영상'), 12, (170, 170, 170))
+        draw_static_text(x + 14, y + h - 46, cut_text(c['title'] or texts.get('video', 'autoplay_default', '추천 동영상'), 14, w - 100), 14,
+                         (241, 241, 241), 1.0, 'bold')
         # 남은 시간 원: 가운데 숫자, 둘레가 시계 방향으로 줄어듦
         cx, cy, r = x + w - 44, y + h - 40, 24
         draw_circle(cx, cy, r, 3, (90, 90, 90))
@@ -298,9 +300,9 @@ class Autoplay:
         bx, by, bw, bh = self.cancel_rect()
         fill_rect(bx, by - camera.y, bw, bh, (63, 63, 63))
         fill_rect(bx, by - camera.y, bw * min(1.0, c['hold'] / config.AUTO_CANCEL), bh, (120, 120, 120))
-        draw_static_text(bx + 38, by - camera.y + 8, '취소', 14, (241, 241, 241), 1.0, 'bold')
+        draw_static_text(bx + 38, by - camera.y + 8, texts.get('video', 'autoplay_cancel', '취소'), 14, (241, 241, 241), 1.0, 'bold')
         fill_rect(bx + bw + 10, by - camera.y, 110, bh, (241, 241, 241))
-        draw_static_text(bx + bw + 30, by - camera.y + 8, '지금 재생', 14, (15, 15, 15), 1.0, 'bold')
+        draw_static_text(bx + bw + 30, by - camera.y + 8, texts.get('video', 'autoplay_now', '지금 재생'), 14, (15, 15, 15), 1.0, 'bold')
 
 
 class Buffering:
@@ -360,7 +362,8 @@ class Buffering:
             a = self.spin * 6 - i * math.pi / 4
             fill_circle(sx + math.cos(a) * 26 * k, sy + math.sin(a) * 26 * k, 4 * k, (240, 240, 240), 1 - i / 9)
         if self.state == 'hold':
-            draw_static_text(sx - text_width('버퍼링 중...', 12) / 2, sy - 50, '버퍼링 중...', 12, config.WIKI_TEXT)   # 페이지 위 글 (모드 글색)
+            buf = texts.get('video', 'buffering', '버퍼링 중...')
+            draw_static_text(sx - text_width(buf, 12) / 2, sy - 50, buf, 12, config.WIKI_TEXT)   # 페이지 위 글 (모드 글색)
 
 
 class Heart:

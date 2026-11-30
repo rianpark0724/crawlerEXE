@@ -34,7 +34,7 @@ from world.mail_enemies import SpamSwarm, AttachBomb
 from world.darkness import Darkness
 from world.boss import VaccineCore, Shot, BossEye
 from world.home_deco import HomeTitle, SiteStack
-from world import codex, theme
+from world import codex, theme, texts
 from world.stage import rewrite
 from ui.hud import draw_scrollbar, draw_bar, goal_spot
 from ui.draw import fill_rect_rotated, draw_line, draw_rect, draw_circle, fill_circle, fill_rect, draw_static_text, text_width, text_height, begin_zoom, end_zoom, end_view, view_to_texture, blend_add, new_canvas
@@ -217,14 +217,13 @@ def open_home():
     goal = {'page': None, 'keyword': '-', 'hops': 0}
     goal_reveal[0] = None
     doc = site['docs']['home']
-    doc['lines'] = ['배가 고프다면 [[@start|크롤링을 시작한다]].',
-                    '처음이라면 [[@tutorial|기어가는 법부터 배운다]].',
-                    '몸을 바꾸고 싶다면 [[@install|새 크롤러를 설치한다]].',
-                    '[[@codex|지금까지 마주친 것들을 펼쳐 본다]].',
-                    '눈이 침침하다면 [[@mode|화면을 하얗게 바꾼다]] (쉬움).'
-                    if not theme.light() else ('익숙해졌다면 [[@mode|화면을 어둡게 되돌린다]] (점수 +%d%%).' % round(config.DARK_BONUS * 100)),
-                    '지쳤다면 [[@quit|잠든다]].']
-    doc['hint'] = '파란 글자를 밟아 먹고, 먹은 껍데기 위에 잠시 서서 갉으면 그곳으로 떨어진다'
+    # 홈 문장 (글: data/texts/home.json — 문장 속 [[@할 일|보일 글]] 링크가 메뉴)
+    lines = texts.get('home', 'menu', ['배가 고프다면 [[@start|크롤링을 시작한다]].', '처음이라면 [[@tutorial|기어가는 법부터 배운다]].',
+                                       '몸을 바꾸고 싶다면 [[@install|새 크롤러를 설치한다]].', '[[@codex|지금까지 마주친 것들을 펼쳐 본다]].'])
+    mode_line = (texts.get('home', 'mode_to_light', '눈이 침침하다면 [[@mode|화면을 하얗게 바꾼다]] (쉬움).') if not theme.light() else
+                 texts.get('home', 'mode_to_dark', '익숙해졌다면 [[@mode|화면을 어둡게 되돌린다]] (점수 +%d%%).') % round(config.DARK_BONUS * 100))
+    doc['lines'] = list(lines) + [mode_line, texts.get('home', 'quit', '지쳤다면 [[@quit|잠든다]].')]
+    doc['hint'] = texts.get('home', 'hint', '파란 글자를 밟아 먹고, 먹은 껍데기 위에 잠시 서서 갉으면 그곳으로 떨어진다')
     best = save.data['best']
     doc['best'] = ('최고 기록 %s점 · %s등급 · %s · %d:%02d' % ('{:,}'.format(best['score']), best.get('grade', '-'),
                    config.KIND_INFO[best['kind']]['name'], best['time'] // 60, best['time'] % 60)) if best else ''

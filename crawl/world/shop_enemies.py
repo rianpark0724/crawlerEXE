@@ -11,6 +11,7 @@ import random
 
 import config
 import sound
+from world import texts
 from ui.draw import (fill_rect, draw_rect, draw_line, draw_static_text, text_width, get_image, fill_rect_rotated,
                      fill_triangle, fill_circle, draw_circle)
 from world.enemies import ProtectedBlock
@@ -177,14 +178,15 @@ class Captcha:
         hh = config.CAPTCHA_HEAD_H
         fill_rect(sx, sy + h - hh, w, hh, OK_GREEN if self.solved is not None else HEAD_BLUE, fade)
         if self.solved is not None:
-            draw_static_text(sx + 14, sy + h - 40, '확인되었습니다', 18, (255, 255, 255), fade, 'bold')
+            draw_static_text(sx + 14, sy + h - 40, texts.get('shop', 'captcha_ok', '확인되었습니다'), 18, (255, 255, 255), fade, 'bold')
         elif self.alarm > 0:                            # 방금 시간 초과: 빨간 띠
             fill_rect(sx, sy + h - hh, w, hh, config.COLOR_RED, fade)
-            draw_static_text(sx + 14, sy + h - 30, '봇으로 판정되었습니다', 15, (255, 255, 255), fade, 'bold')
-            draw_static_text(sx + 14, sy + h - 54, '백신 프로그램 실행', 13, (255, 255, 255), fade)
+            draw_static_text(sx + 14, sy + h - 30, texts.get('shop', 'captcha_bot', '봇으로 판정되었습니다'), 15, (255, 255, 255), fade, 'bold')
+            draw_static_text(sx + 14, sy + h - 54, texts.get('shop', 'captcha_bot_sub', '백신 프로그램 실행'), 13, (255, 255, 255), fade)
         else:
-            draw_static_text(sx + 14, sy + h - 26, '로봇이 아닙니다', 13, (255, 255, 255), fade)
-            draw_static_text(sx + 14, sy + h - 52, '%s 칸을 모두 고르세요' % ICONS[self.want], 17, (255, 255, 255), fade, 'bold')
+            draw_static_text(sx + 14, sy + h - 26, texts.get('shop', 'captcha_head', '로봇이 아닙니다'), 13, (255, 255, 255), fade)
+            pick = texts.get('shop', 'captcha_pick', '%s 칸을 모두 고르세요') % texts.get('shop', 'captcha_items', ICONS).get(self.want, ICONS[self.want])
+            draw_static_text(sx + 14, sy + h - 52, pick, 17, (255, 255, 255), fade, 'bold')
             sec = '%d' % max(0, math.ceil(self.left))                  # 남은 시간 (오른쪽 위)
             draw_static_text(sx + w - 14 - text_width(sec, 20, 'bold'), sy + h - 32, sec, 20,
                              (255, 230, 120) if self.left < 4 else (255, 255, 255), fade, 'bold')
@@ -494,7 +496,7 @@ class Recommender:
             fill_rect(sx - 2, sy - 2, c.w + 4, c.h + 4, (0, 0, 0), 0.4 * a)
             fill_rect(sx, sy, c.w, c.h, (30, 34, 42), a)
             draw_rect(sx, sy, c.w, c.h, 2, ORANGE, a)
-            draw_static_text(sx + 10, sy + c.h - 24, '이런 상품은 어때요?', 13, ORANGE, a, 'bold')
+            draw_static_text(sx + 10, sy + c.h - 24, texts.get('shop', 'recommend_title', '이런 상품은 어때요?'), 13, ORANGE, a, 'bold')
             image = get_image(c.image)
             isz = c.h - 40
             if image is not None:
@@ -610,7 +612,7 @@ def draw_cart(cx, cy, side, t, carrying=False):
     fill_rect(ex - 7, ey - 14, 14, 14, CART_TAG)
     draw_static_text(ex - 4, ey - 12, '%', 10, (255, 255, 255), 1.0, 'bold')
     if carrying:                                                       # 실려 가는 중: 바구니 위로 '담김' 반짝
-        draw_static_text(cx - 14, cy + h / 2 + 18, '담김!', 12, CART_TAG, 0.6 + 0.4 * math.sin(t * 20), 'bold')
+        draw_static_text(cx - 14, cy + h / 2 + 18, texts.get('shop', 'cart_caught', '담김!'), 12, CART_TAG, 0.6 + 0.4 * math.sin(t * 20), 'bold')
 
 
 class CartRush:

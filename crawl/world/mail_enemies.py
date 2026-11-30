@@ -5,6 +5,7 @@ import random
 
 import config
 import sound
+from world import texts
 from ui.draw import fill_rect, draw_rect, draw_line, draw_circle, fill_circle, draw_static_text, text_width
 
 ENV = (236, 236, 236)        # 봉투
@@ -216,7 +217,7 @@ class AttachBomb:
             k = 1 - self.t / config.BOMB_ARM                  # 실행 게이지: 카드 테두리가 빨갛게 차오름 + 깜빡이는 경고 원
             draw_rect(sx - 3, sy - 3, self.w + 6, self.h + 6, 3, (240, 70, 70), 0.4 + 0.6 * k)
             fill_rect(sx, sy + self.h + 6, self.w * k, 5, (240, 70, 70))          # 카드 위쪽에 실행 게이지·글
-            draw_static_text(sx, sy + self.h + 14, '실행 중... %d%%' % int(k * 100), 12, (240, 70, 70), 1.0, 'bold')
+            draw_static_text(sx, sy + self.h + 14, texts.get('mail', 'bomb_running', '실행 중... %d%%') % int(k * 100), 12, (240, 70, 70), 1.0, 'bold')
             blink = 0.25 + 0.35 * (math.sin(self.t * 30) > 0)
             draw_circle(self.cx, self.cy - camera.y, config.BOMB_MAX, 1, (240, 70, 70), blink * 0.5)   # 닿을 수 있는 범위
         elif self.state == 'blast':

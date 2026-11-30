@@ -5,6 +5,7 @@ import math
 import random
 
 import config
+from world import texts
 from ui.draw import fill_rect, draw_rect, draw_line, fill_rect_rotated, draw_static_text, text_width, fill_circle
 
 TEXTS = ['ㅋㅋㅋ', '1빠', '??', 'ㄹㅇ', '퍼가요', '기레기', 'ㅇㅈ', '광고냐', '헐', '굿', 'ㅠㅠ', '추천']
@@ -22,7 +23,7 @@ class Comment:
     # 말풍선 벌레 하나. state: chase 쫓아감 / stuck 몸에 붙음 / fly 떨어져 날아감(어리둥절) / pop 밟혀 터지는 중
     def __init__(self, x, y):
         self.x, self.y = x, y
-        self.text = random.choice(TEXTS)
+        self.text = random.choice(texts.get('comments', 'bubbles', TEXTS))   # 글: data/texts/comments.json
         self.state = 'chase'
         self.t = random.uniform(0, 10)       # 다리 꼼지락·흔들림 위상
         self.seg = 0                         # 붙은 마디 번호

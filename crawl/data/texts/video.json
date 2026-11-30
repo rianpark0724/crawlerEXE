@@ -1,0 +1,10 @@
+{
+  "_about": "동영상 사이트 적의 글. ad_bar의 %02d 자리(남은 초)는 그대로. autoplay_* = '다음 동영상 N초 후 재생' 카드.",
+  "ad_bar": "광고 · 건너뛸 수 없음  0:%02d",
+  "mini_player": "미니 플레이어",
+  "buffering": "버퍼링 중...",
+  "autoplay_next": "다음 동영상",
+  "autoplay_default": "추천 동영상",
+  "autoplay_cancel": "취소",
+  "autoplay_now": "지금 재생"
+}
