@@ -16,13 +16,24 @@ import random
 import config
 import sound
 from ui.draw import (fill_rect, draw_rect, draw_line, draw_circle, fill_circle, fill_rect_rotated, draw_rect_rotated, fill_ellipse,
-                     draw_static_text, text_width, blend_add, new_canvas, render_into, draw_disc, draw_glow, fill_disc)
+                     draw_static_text, text_width, blend_add, new_canvas, render_into, draw_disc, draw_glow, fill_disc,
+                     fill_triangle)
 from world.page_layout import PageLayout
 
 WHITE = (236, 240, 244)
 STEEL = (150, 160, 175)
 RED = (235, 60, 60)
 GRID = (28, 34, 44)
+STEEL_HI = (196, 204, 216)   # 강철 빛 받는 모서리 · 바늘
+STEEL_DK = (70, 78, 92)      # 볼트 · 이음매
+SOCKET = (30, 33, 40)        # 눈구멍
+# 흰 판에 가는 금 (판 좌표 −1~1, 페이즈 2부터 앞 3줄, 페이즈 3은 전부) — 꺾인 점들
+CRACKS = [((0.98, 0.42), (0.84, 0.5), (0.86, 0.66), (0.72, 0.74)),
+          ((-0.42, -0.98), (-0.52, -0.84), (-0.66, -0.88), (-0.74, -0.72)),
+          ((-0.98, 0.5), (-0.86, 0.6), (-0.9, 0.76), (-0.76, 0.86)),
+          ((0.5, -0.98), (0.6, -0.86), (0.78, -0.9), (0.84, -0.76)),
+          ((0.3, 0.98), (0.38, 0.86), (0.28, 0.8)),
+          ((-0.98, -0.3), (-0.86, -0.36), (-0.82, -0.24))]   # (눈구멍 밖 — 판 모서리 쪽에만)
 
 
 def make_traces():
@@ -361,6 +372,8 @@ class VaccineCore:
         self.face = 0.0                      # 바라보는 방향 (움직이면 움직이는 쪽, 멈춰 있으면 크롤러 쪽)
         self.formed_face = 0.0               # 지금 궤도를 만들 때의 바라보는 방향
         self.reform_t = 0.0
+        self.orb_spin = 0.0                  # 고리가 돈 각 (빔을 모으면 점점 빨라짐, S20)
+        self.shell = [0.0, 0.0]              # 외피가 열린 정도 [값 0~1, 속도] — 빔을 모을 때·과부하 때·가끔 숨 쉬듯 열림 (S20)
         self.blink = 0.0                     # 깜빡이는 중이면 남은 시간
         self.blink_t = random.uniform(*config.EYE_BLINK_GAP)
 
@@ -485,15 +498,35 @@ class VaccineCore:
 
     RING_N = (12, 9)                         # 고리마다 공전체 수 (안쪽 흰·빨강, 바깥 파랑)
 
+    def charge(self):
+        # 빔을 모은 정도 0~1: 조준 중에 차오르고, 잠김·발사 동안 1, 꺼지는 동안 줄어듦
+        b = self.beam
+        if b is None:
+            return 0.0
+        if b['state'] == 'aim':
+            return 1 - b['t'] / config.BEAM_AIM
+        if b['state'] == 'fade':
+            return b['t'] / config.BEAM_FADE
+        return 1.0
+
     def orb_targets(self):
-        # 공전체마다 가야 할 궤도 자리 [(월드 x, y, 깊이, 방향)] — 고리 두 개를 지금 기울기·방향으로
+        # 공전체마다 가야 할 궤도 자리 [(월드 x, y, 깊이, 방향)] — 고리 두 개를 지금 기울기·방향으로.
+        # 빔을 모으는 동안(S20): 두 고리가 발사 방향 앞으로 나가 빔과 직각인 좁은 고리(포신)로 모이고 점점 빨리 돈다
         r = config.BOSS_R
         scale = 1 + self.jelly[0]
-        spin = self.spin * (0.6 + 0.3 * self.phase)
         out = []
+        if self.beam is not None:
+            a = math.atan2(self.beam['y'] - self.y, self.beam['x'] - self.x)
+            for g, (dist, R, n) in enumerate(((r + config.BARREL_GAP[0], r * config.BARREL_R[0], 12),
+                                              (r + config.BARREL_GAP[1], r * config.BARREL_R[1], 9))):
+                cx, cy = self.x + math.cos(a) * dist, self.y + math.sin(a) * dist
+                rot = self.orb_spin * (1 if g == 0 else -1)                  # 두 고리가 반대로 돎
+                for dx, dy, z, ang in self.ring(R * scale, config.BARREL_TILT, a + math.pi / 2, rot, n):
+                    out.append((cx + dx, cy + dy, z, ang))
+            return out
         for g, (R, n, sp) in enumerate(((r + 32, 12, 1.0), (r + 56, 9, 0.8))):
             ring = self.rings[g]
-            for dx, dy, z, ang in self.ring(R * scale, ring['tilt'], ring['phi'], spin * sp * ring['dir'], n):
+            for dx, dy, z, ang in self.ring(R * scale, ring['tilt'], ring['phi'], self.orb_spin * sp * ring['dir'], n):
                 out.append((self.x + dx, self.y + dy, z, ang))
         return out
 
@@ -512,10 +545,20 @@ class VaccineCore:
         self.reform_t -= dt
         if self.reform_t <= 0 and abs(wrap(self.face - self.formed_face)) > config.ORB_REFORM_TURN:
             self.reform()                                                     # 크게 돌아봄: 대열을 흩고 새 궤도
+        c = self.charge()
+        self.orb_spin += dt * (0.6 + 0.3 * self.phase) * (1 + config.BARREL_SPIN * c * c)   # 모을수록 가속 (제곱으로 막판에 확)
+        # 외피: 빔을 모으면 활짝, 과부하 중엔 반쯤, 평소엔 몇 초마다 숨 쉬듯 살짝 — 용수철로 열고 닫힘 (닫힐 때 살짝 튕김)
+        breathe = max(0.0, math.sin(self.spin * config.SHELL_BREATHE)) ** 6 * 0.35
+        want = max(c, breathe, 0.6 if self.overload is not None else 0.0)
+        k, d = config.SHELL_SPRING
+        self.shell[1] += (k * (want - self.shell[0]) - d * self.shell[1]) * dt
+        self.shell[0] = max(-0.1, min(1.2, self.shell[0] + self.shell[1] * dt))
         targets = self.orb_targets()
         if self.orbs is None:
             self.orbs = [[x, y, 0.0, 0.0, random.uniform(0.7, 1.3)] for x, y, z, a in targets]
         k, d = config.ORB_SPRING
+        if self.beam is not None:                                         # 포신 고리: 빨리 돌아도 모양이 흐트러지지 않게 단단히
+            k, d = k * config.BARREL_STIFF, d * math.sqrt(config.BARREL_STIFF)
         for o, (tx, ty, z, a) in zip(self.orbs, targets):
             o[2] += (k * o[4] * (tx - o[0]) - d * o[2]) * dt              # 공전체마다 단단함이 달라 흩어졌다 모이는 순서가 다름
             o[3] += (k * o[4] * (ty - o[1]) - d * o[3]) * dt
@@ -1117,16 +1160,69 @@ class VaccineCore:
         self.draw_orbs(orbs, False)                                        # 뒤쪽 공전체 (몸 뒤에 작고 어둡게)
         a = r * 1.5 * scale
         wob = self.jelly[0] * 0.6 + math.sin(self.spin * 1.1) * 0.04       # 출렁일 때 비틀림 + 둥실 기우뚱
+        ang = math.pi / 4 + wob
+        ca, sa = math.cos(ang), math.sin(ang)
+
+        def at(u, v, half):
+            # 판 좌표 (u, v: −1~1, 판 반폭 half) → 화면. 판은 ang만큼 돌아 있음 (꼭짓점이 위·아래·왼쪽·오른쪽)
+            return sx + (u * ca - v * sa) * half, cy + (u * sa + v * ca) * half
+        h = a / 2
+        for u, v in ((1, 1), (-1, 1), (-1, -1), (1, -1)):                 # 네 꼭짓점의 주사 바늘 (몸 뒤로 뻗음)
+            tip = at(u * 1.32, v * 1.32, h)
+            fill_triangle(at(u * 0.78, v * 1.0, h), at(u * 1.0, v * 0.78, h), tip, STEEL_HI)
+            fill_triangle(at(u * 1.12, v * 1.12, h), at(u * 1.2, v * 1.1, h), tip, RED)
         for i in range(config.BOSS_SLAB, 0, -2):                           # 옆면: 아래로 갈수록 어둡게 겹쳐 두께를 만듦
             g = 0.35 + 0.3 * (1 - i / config.BOSS_SLAB)
-            fill_rect_rotated(sx, cy - i, a, a, math.pi / 4 + wob, tuple(int(v * g) for v in STEEL))
-        fill_rect_rotated(sx, cy, a, a, math.pi / 4 + wob, STEEL)         # 윗면
-        fill_rect_rotated(sx, cy, r * 1.3 * scale, r * 1.3 * scale, math.pi / 4 + wob, WHITE)
-        draw_rect_rotated(sx, cy, a, a, math.pi / 4 + wob, 2, (90, 100, 115))
-        fill_rect_rotated(sx - r * 0.38 * scale, cy + r * 0.38 * scale, r * 0.5, r * 0.12, math.pi / 4, (255, 255, 255), 0.7)   # 왼쪽 위 빛 받는 모서리
+            fill_rect_rotated(sx, cy - i, a, a, ang, tuple(int(v * g) for v in STEEL))
+        pw = r * 1.3 * scale                                               # 흰 판
+        ph = pw / 2
+        q = ph / h                                                         # 흰 판 가장자리 (몸 좌표)
+        open_k = max(0.0, self.shell[0])
+        fill_rect_rotated(sx, cy, a, a, ang, SOCKET)                       # 외피 안쪽 (열리면 보임)
+        if open_k > 0.02:                                                  # 안쪽 빨간 빛: 열릴수록 밝게, 빔을 모으면 맥박
+            pulse = 0.7 + 0.3 * math.sin(self.spin * 18)
+            blend_add(True)
+            fill_rect_rotated(sx, cy, a * 0.98, a * 0.98, ang, (200, 30, 30), min(1.0, open_k) * 0.55 * pulse)
+            for u, v in ((1, 0), (-1, 0), (0, 1), (0, -1)):                # 안쪽 빛줄기: 외피 틈으로 새어 나감
+                draw_line(*at(u * q, v * q, h), *at(u * (1 + 0.5 * open_k), v * (1 + 0.5 * open_k), h), 3,
+                          (255, 70, 60), min(1.0, open_k) * 0.6 * pulse)
+            blend_add(False)
+        push = config.SHELL_OPEN * open_k                                  # 외피 네 장: 변마다 바깥으로 밀려나며 살짝 들림
+        for u, v in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ox, oy = (u * ca - v * sa) * push, (u * sa + v * ca) * push + push * 0.25
+            side = (-v, u)                                                 # 변 방향
+            quad = [at(u + side[0], v + side[1], h), at(u - side[0], v - side[1], h),
+                    at((u - side[0]) * q, (v - side[1]) * q, h), at((u + side[0]) * q, (v + side[1]) * q, h)]
+            quad = [(x + ox, y + oy) for x, y in quad]
+            shade = STEEL if (u + v) > 0 or (u == -1) else tuple(int(c * 0.85) for c in STEEL)   # 아래쪽 판은 조금 어둡게
+            fill_triangle(quad[0], quad[1], quad[2], shade)
+            fill_triangle(quad[0], quad[2], quad[3], shade)
+            draw_line(*quad[0], *quad[1], 2, STEEL_HI if (u == 1 or v == 1) else STEEL_DK)   # 바깥 모서리 (위쪽은 빛을 받음)
+            draw_line(*quad[2], *quad[3], 1, STEEL_DK)                     # 안쪽 이음매
+            bx, by = at(u * (1 + q) / 2, v * (1 + q) / 2, h)               # 외피마다 볼트
+            fill_disc(bx + ox, by + oy, 4, STEEL_DK)
+            fill_disc(bx + ox - 1, by + oy + 1, 2, STEEL_HI)
+        fill_rect_rotated(sx, cy, pw, pw, ang, WHITE)
+        glow = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(self.spin * (2.2 + self.phase)))   # 3페이즈 금 사이 빨간 빛: 숨 쉬듯
+        cracks = CRACKS[:3] if self.phase == 2 else CRACKS if self.phase >= 3 else []
+        for line in cracks:                                                # 금 (페이즈 2·3) — 3은 금 사이로 빨간 빛이 샘
+            pts = [at(u, v, ph) for u, v in line]
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                draw_line(x0, y0, x1, y1, 2, (60, 64, 74))
+                if self.phase >= 3:
+                    draw_line(x0, y0 - 1, x1, y1 - 1, 1, (255, 90, 90), glow)
+        fill_disc(sx, cy, r * 0.54 * scale, STEEL_DK)                      # 눈구멍: 강철 고리 + 어두운 안쪽
+        fill_disc(sx, cy, r * 0.48 * scale, SOCKET)
+        draw_circle(sx, cy, r * 0.51 * scale, 1, STEEL_HI, 0.8)
         self.draw_eye(sx, cy, scale)
+        if self.phase >= 3 and random.random() < 0.12:                    # 페이즈 3: 금에서 불꽃이 튐
+            u, v = random.choice(random.choice(CRACKS))
+            fx, fy = at(u, v, ph)
+            for k in range(3):
+                d = random.uniform(0, 2 * math.pi)
+                draw_line(fx, fy, fx + math.cos(d) * 9, fy + math.sin(d) * 9, 1, (255, 200, 120))
         if flash and self.flash > 0:
-            fill_rect_rotated(sx, cy, a * 1.07, a * 1.07, math.pi / 4 + wob, WHITE, min(1.0, self.flash / config.BOSS_FLASH))
+            fill_rect_rotated(sx, cy, a * 1.07, a * 1.07, ang, WHITE, min(1.0, self.flash / config.BOSS_FLASH))
         self.draw_orbs(orbs, True)                                         # 앞쪽 공전체 (몸 앞에 크고 밝게)
 
     def orb_view(self, dy):
@@ -1156,16 +1252,16 @@ class VaccineCore:
         close = math.sin(math.pi * (1 - self.blink / config.EYE_BLINK)) if self.blink > 0 else 0.0
         open_k = 1 - 0.92 * min(1.0, close)
         pulse = 0.75 + 0.25 * math.sin(self.spin * (3 + self.phase))
-        iw = r * 0.84 * scale
-        ix, iy = sx + dx * 0.45, cy + dy * 0.45
+        iw = r * 0.62 * scale                                              # 홍채 (눈구멍 안에 들어가게)
+        ix, iy = sx + dx * 0.3, cy + dy * 0.3
         fill_rect(ix - iw / 2, iy - iw / 2 * open_k - 3, iw, iw * open_k, (120, 20, 25))   # 홍채 아래 그늘 (깊이)
         fill_rect(ix - iw / 2, iy - iw / 2 * open_k, iw, iw * open_k, RED, pulse)          # 빨간 홍채
         if open_k < 0.2:
             return
         left, right = ix - iw / 2, ix + iw / 2
         bottom, top = iy - iw / 2 * open_k, iy + iw / 2 * open_k
-        px = max(left + 4, min(right - 4, sx + dx))                        # 갈림점 (홍채 안으로)
-        py = max(bottom + 3, min(top - 3, cy + dy * open_k))
+        px = max(left + 4, min(right - 4, sx + dx * 0.7))                  # 갈림점 (홍채 안으로)
+        py = max(bottom + 3, min(top - 3, cy + dy * 0.7 * open_k))
         v = math.hypot(vx, vy)
         th = 2.5 + min(3.5, v / 120)                                       # 빠르게 움직일수록 선이 굵어짐
         fill_rect(px - th / 2, bottom, th, top - bottom, WHITE, 0.95)      # 세로 선
