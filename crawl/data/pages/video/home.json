@@ -1,0 +1,116 @@
+{
+  "title": "W·E·B 튜브 홈",
+  "kind": "home",
+  "guide_on": "홈",
+  "chips": [
+    "전체",
+    "음악",
+    "게임",
+    "요리",
+    "브이로그",
+    "실시간",
+    "최근에 업로드된 동영상",
+    "새로운 맞춤 동영상"
+  ],
+  "ad": {
+    "title": "겨울 패딩 최대 50% — W·E·B 마켓 시즌오프",
+    "image": "news/home_cold.png",
+    "channel": "W·E·B 마켓",
+    "cta": "자세히 알아보기"
+  },
+  "videos": [
+    {
+      "title": "[[보스 3페이즈 노히트 공략 · 패턴 전부 정리]]",
+      "image": "video/game_boss.png",
+      "channel": "공략왕 게임채널",
+      "views": "조회수 87만회",
+      "date": "3일 전",
+      "duration": "18:24"
+    },
+    {
+      "title": "[[자취생 10분 김치볶음밥 (계란 반숙 꿀팁)]]",
+      "image": "video/cook_rice.png",
+      "channel": "자취요리 연구소",
+      "views": "조회수 41만회",
+      "date": "1주 전",
+      "duration": "9:58"
+    },
+    {
+      "title": "[[하루 15분 홈트 · 층간소음 없는 버전]]",
+      "image": "video/gym_home.png",
+      "channel": "홈트레이닝 매일",
+      "views": "조회수 110만회",
+      "date": "2일 전",
+      "duration": "15:30"
+    },
+    {
+      "title": "[[3만 원대 무선 키보드 5종 비교 리뷰]]",
+      "image": "video/tech_keyboard.png",
+      "channel": "가성비 리뷰",
+      "views": "조회수 62만회",
+      "date": "5일 전",
+      "duration": "14:37"
+    },
+    {
+      "title": "[[크롤러 처음 키워봤습니다 · 사각형 지네 입양 브이로그]]",
+      "image": "video/vlog.png",
+      "channel": "웹동 일상",
+      "views": "조회수 41만회",
+      "date": "6시간 전",
+      "duration": "12:40"
+    }
+  ],
+  "shorts": [
+    {
+      "title": "[[쇼츠: 보스전 마지막 1HP 역전]]",
+      "image": "video/s_boss.png",
+      "views": "조회수 88만회"
+    },
+    {
+      "title": "[[쇼츠: 고양이가 키보드 밟았을 때]]",
+      "image": "video/s_cat.png",
+      "views": "조회수 214만회"
+    },
+    {
+      "title": "[[쇼츠: 편의점 신상 솔직 후기]]",
+      "image": "video/s_cvs.png",
+      "views": "조회수 31만회"
+    },
+    {
+      "title": "[[쇼츠: 3초 만에 계란 까는 법]]",
+      "image": "video/s_egg.png",
+      "views": "조회수 520만회"
+    },
+    {
+      "title": "[[쇼츠: 새벽 편의점 라면 조합]]",
+      "image": "video/short_juice.png",
+      "views": "조회수 9.4만회"
+    }
+  ],
+  "more": [
+    {
+      "title": "[[되돌리기 봇 vs 크롤러, 1시간 관찰 결과 (4K)]]",
+      "image": "video/observe.png",
+      "channel": "페이지 생태 연구소",
+      "views": "조회수 96만회",
+      "date": "2주 전",
+      "duration": "1:02:18"
+    },
+    {
+      "title": "[[잠 안 올 때 듣는 빗소리 ASMR 3시간]]",
+      "image": "video/deco_asmr.png",
+      "channel": "잔잔한 오후",
+      "views": "조회수 120만회",
+      "date": "1년 전",
+      "duration": "3:00:12"
+    },
+    {
+      "title": "[[캡차 이미지 다 맞히는 법 (진짜 됨)]]",
+      "image": "video/deco_captcha.png",
+      "channel": "생활꿀팁 연구소",
+      "views": "조회수 47만회",
+      "date": "8개월 전",
+      "duration": "6:41"
+    }
+  ]
+}

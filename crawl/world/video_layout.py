@@ -10,6 +10,11 @@
 #   up_next: [{title, channel, views, image, duration}]   오른쪽 추천 동영상 (title은 [[영상 제목]] 표기)
 #   shorts: [{title, image, views}]        추천 목록 중간의 쇼츠 선반 (세로 썸네일, title은 [[쇼츠]] 표기)
 #
+# 홈 피드 (kind: home, S20) — 왼쪽 안내 바 + 칩 줄 + 영상 카드 3열 + 쇼츠 선반
+#   chips?: [글, ...]   ad?: {title, image, channel(광고주), cta}   videos: [카드]   shorts: [{title, image, views}]   more: [카드]
+#   카드 = {title([[영상 제목]] — 그 문서가 있으면 파란 링크, 없으면 보통 글), image, channel(표기 글), views, date, duration}
+#   guide_on: 안내 바에서 지금 화면 항목 ('홈' 등)
+#
 # 쇼츠 화면 (kind: shorts, S15-2) — 세로 카드가 위아래로 쌓인 피드. 화면에 카드 하나가 가운데, 재생 막대가 차면 다음 카드로
 #   cards: [{image, channel, title, tags, full, likes, comments}]
 #          title·tags는 표기 글 (해시태그에 [[링크]]·{{키워드 자리}} 가능), full은 '전체 동영상' 링크 표기 ([[시청 페이지|▶ 전체 동영상 보기]])
@@ -43,6 +48,13 @@ PLAYER_W = 820               # 플레이어 폭 (16:9)
 PLAYER_H = PLAYER_W * 9 // 16
 SIDE_X = 24 + PLAYER_W + 28  # 오른쪽 추천 목록 시작 x
 THUMB_W, THUMB_H = 168, 94   # 추천 동영상 썸네일 (16:9)
+GUIDE_W = 232                # 왼쪽 안내 바 폭 (홈·구독·채널 화면, S20)
+FEED_X = GUIDE_W + 16        # 홈 피드 시작 x
+HOME_CHIPS = ['전체', '음악', '게임', '요리', '브이로그', '실시간', '최근에 업로드된 동영상', '새로운 맞춤 동영상']
+# 안내 바 항목 (보일 글, 링크 대상 문서 제목, 아이콘) — 대상 문서가 없으면 보통 글
+GUIDE = [[('홈', 'W·E·B 튜브 홈', 'home'), ('Shorts', '쇼츠: 보스전 마지막 1HP 역전', 'shorts'), ('구독', '구독', 'social')],
+         [('시청 기록', '시청 기록', 'snooze'), ('나중에 볼 동영상', '나중에 볼 동영상', 'save'), ('좋아요 표시한 동영상', '좋아요 표시한 동영상', 'like')]]
+SUBSCRIBED = ['공략왕 게임채널', '자취요리 연구소', '미스터리 웹', '홈트레이닝 매일', '가성비 리뷰']
 
 
 class VideoLayout(PageLayout):
@@ -64,6 +76,8 @@ class VideoLayout(PageLayout):
         y = self.header(top)
         if doc['kind'] == 'shorts':
             return self.shorts_page(doc, top)
+        if doc['kind'] == 'home':
+            return self.home_page(doc, top)                       # 홈 피드 (S20)
         main = self.watch_main(doc, y - 24)
         side = self.sidebar(doc, y - 24)
         y = self.exit_box(min(main, side) - 10)
@@ -356,6 +370,163 @@ class VideoLayout(PageLayout):
         return lowest - 26
 
 
+    # ── 왼쪽 안내 바 (S20 — 홈·구독·채널 화면) ──
+    def guide(self, doc, top):
+        # 홈 · Shorts · 구독 / 내 페이지 / 구독 채널(둥근 프로필) — 항목은 문서가 있으면 파란 링크, 없으면 보통 글.
+        # 지금 화면의 항목은 둥근 회색 띠
+        x, w = 12, GUIDE_W - 24
+        y = top - self.HEADER_H - 8
+        here = doc.get('guide_on', '')
+        for group in GUIDE:
+            for label, target, icon in group:
+                on = label == here
+                start = len(self.items)
+                if on:
+                    self.round(x, y - 40, w, 40, 10, SURFACE)
+                self.guide_icon(icon, x + 14, y - 32, FG)
+                text = label if on else self.guide_link(target, label)
+                self.paragraph(('**%s**' % text) if on else text, x + 56, y - 8, w - 60, 14, FG, 22)
+                if not on:
+                    self.hover('card', x, y - 40, w, 40, start, r=10, pad=0)
+                y -= 42
+            y -= 10
+            self.line(x + 10, y + 4, x + w, y + 4, 1, LINE)
+            y -= 14
+        self.text_mid(x + 14, y - 12, '구독', 16, 'bold', FG)
+        y -= 34
+        for i, name in enumerate(SUBSCRIBED):
+            start = len(self.items)
+            self.circle(x + 14, y - 32, 26, avatar_color(name))           # 채널마다 늘 같은 색 (피드 카드와 같게)
+            self.text_mid(x + 27 - text_width(name[:1], 12, 'bold') / 2, y - 19, name[:1], 12, 'bold', ON_DARK)
+            self.paragraph(self.guide_link(name, name), x + 56, y - 8, w - 60, 14, FG, 22)
+            self.hover('card', x, y - 40, w, 40, start, r=10, pad=0)
+            y -= 42
+        return y
+
+    def guide_link(self, target, label):
+        return '[[%s|%s]]' % (target, label) if target in self.titles else label
+
+    def guide_icon(self, icon, x, y, color):
+        # 안내 바 아이콘 (그림 아이콘이 없으면 작은 도형) — 홈은 집 모양을 선으로
+        if icon == 'home':
+            self.line(x + 2, y + 10, x + 12, y + 19, 2, color)
+            self.line(x + 12, y + 19, x + 22, y + 10, 2, color)
+            self.rect(x + 5, y + 2, 14, 10, color)
+        else:
+            self.icon(icon, x, y, 24, color, len(self.items))
+
+    # ── 홈 피드 (kind: home, S20) ──
+    def home_page(self, doc, top):
+        # 왼쪽 안내 바 + 칩 줄 → 영상 카드 3열(맨 앞 광고 카드) → 쇼츠 선반 → 영상 카드
+        side = self.guide(doc, top)
+        x0, w = FEED_X, config.SCREEN_W - FEED_X - 24
+        y = self.chips(doc.get('chips', HOME_CHIPS), x0, top - self.HEADER_H - 12, w)
+        cards = list(doc.get('videos', []))
+        if doc.get('ad'):
+            cards.insert(0, dict(doc['ad'], ad=True))
+        y = self.video_grid(cards, x0, y, w)
+        if doc.get('shorts'):
+            y = self.shorts_row(doc['shorts'], x0, y - 10, w)
+        y = self.video_grid(doc.get('more', []), x0, y - 10, w)
+        return self.exit_box(min(y, side) - 10) - 40
+
+    def chips(self, chips, x, y, w):
+        # 칩 줄 (첫 칩이 선택됨) — 크롤러가 올라가면 진해짐
+        cx = x
+        for i, chip in enumerate(chips):
+            cw = text_width(chip, 14) + 26
+            if cx + cw > x + w:
+                break
+            start = len(self.items)
+            self.round(cx, y - 34, cw, 34, 8, BTN_BG if i == 0 else SURFACE)
+            self.text_mid(cx + 13, y - 17, chip, 14, 'bold', BTN_FG if i == 0 else FG)
+            if i:
+                self.hover('card', cx, y - 34, cw, 34, start, r=8, pad=0)
+            cx += cw + 12
+        return y - 56
+
+    def video_grid(self, cards, x, y, w, cols=3):
+        # 영상 카드 격자 (3열) — 줄마다 가장 긴 카드 아래로
+        if not cards:
+            return y
+        gap = 18
+        cw = (w - gap * (cols - 1)) / cols
+        for row in range(0, len(cards), cols):
+            lowest = y
+            for i, card in enumerate(cards[row:row + cols]):
+                lowest = min(lowest, self.feed_card(card, x + i * (cw + gap), y, cw))
+            y = lowest - 26
+        return y
+
+    def feed_card(self, c, x, y, w):
+        # 영상 카드: 둥근 썸네일(재생 시간) · 둥근 프로필 · 제목(두 줄) · 채널 · 조회수 · 날짜
+        # 광고 카드(ad): 썸네일 · 제목 · '스폰서 · 광고주' · 파란 '자세히 알아보기' 단추
+        # 제목은 그 영상 문서가 있으면 파란 링크, 없으면 보통 글 (뉴스 메인과 같음). 크롤러가 올라가면 카드 둘레가 밝아지고 ⋮
+        start = len(self.items)
+        th = w * 9 / 16
+        self.fill(x, y - th, w, th, SURFACE)
+        self.image(x, y - th, w, th, c['image'])
+        self.corners(x, y - th, w, th, 12, BG)
+        if not c.get('ad'):
+            dur = c.get('duration', '10:00')
+            dw = text_width(dur, 12, 'bold') + 10
+            self.round(x + w - dw - 8, y - th + 8, dw, 20, 4, PLAYER)
+            self.text_mid(x + w - dw - 3, y - th + 18, dur, 12, 'bold', ON_DARK)
+        cy = y - th - 12
+        title = self.link_or_plain(c['title'])
+        if c.get('ad'):
+            ty = self.paragraph('**%s**' % title if '[[' not in title else title, x, cy, w, 15, FG, 22) - 4
+            ty = self.paragraph('**스폰서** · ' + c.get('channel', '광고주'), x, ty, w, 13, SUB, 20) - 10
+            self.round(x, ty - 36, w, 36, 18, (62, 166, 255) if not theme.light() else (6, 95, 212))
+            label = c.get('cta', '자세히 알아보기')
+            self.text_mid(x + (w - text_width(label, 14, 'bold')) / 2, ty - 18, label, 14, 'bold', (15, 15, 15) if not theme.light() else (255, 255, 255))
+            bottom = ty - 36
+        else:
+            name = c.get('channel', 'W·E·B 채널')
+            shown = name.split('|')[-1].strip('[]')
+            self.circle(x, cy - 36, 36, avatar_color(shown))
+            self.text_mid(x + 18 - text_width(shown[:1], 14, 'bold') / 2, cy - 18, shown[:1], 14, 'bold', ON_DARK)
+            tx, tw = x + 48, w - 48 - 20
+            ty = self.paragraph(title if '[[' in title else '**%s**' % title, tx, cy, tw, 15, FG, 22) - 2
+            ty = self.paragraph(name if '[[' in name else name, tx, ty, tw, 13, SUB, 20)
+            self.text_mid(tx, ty - 9, '%s · %s' % (c.get('views', '조회수 1만회'), c.get('date', '1일 전')), 13, 'ui', SUB)
+            bottom = ty - 20
+        self.hover_card(x, bottom, w, y - bottom, start)
+        return bottom
+
+    def link_or_plain(self, title):
+        # '[[영상 제목]]': 그 문서가 사이트에 있으면 링크 그대로, 없으면 보일 글만 (빨간 링크 대신 — 피드가 빨갛게 덮이지 않게)
+        if title.startswith('[[') and title.endswith(']]') and title[2:-2].split('|')[0] not in self.titles:
+            return title[2:-2].split('|')[-1]
+        return title
+
+    def shorts_row(self, shorts, x, y, w):
+        # 'Shorts' 머리 + 세로(9:16) 카드 한 줄 (5칸) — 제목이 쇼츠 화면 링크
+        s = len(self.items)
+        self.round(x, y - 24, 20, 24, 5, RED)
+        self.play_icon(x + 7, y - 12, 5, ON_DARK)
+        self.icon('shorts', x - 2, y - 25, 26, RED, s)
+        self.text_mid(x + 32, y - 12, 'Shorts', 20, 'bold', FG)
+        y -= 44
+        n, gap = 5, 14
+        cw = (w - gap * (n - 1)) / n
+        ch = cw * 16 / 9
+        lowest = y
+        for i, c in enumerate(shorts[:n]):
+            sx = x + i * (cw + gap)
+            start = len(self.items)
+            self.fill(sx, y - ch, cw, ch, SURFACE)
+            self.image(sx, y - ch, cw, ch, c['image'])
+            self.corners(sx, y - ch, cw, ch, 12, BG)
+            title = self.link_or_plain(c['title'])
+            ty = self.paragraph(title if '[[' in title else '**%s**' % title, sx, y - ch - 10, cw - 16, 15, FG, 22) - 2
+            self.text_mid(sx, ty - 9, c.get('views', '조회수 12만회'), 13, 'ui', SUB)
+            self.hover_card(sx, ty - 20, cw, y - (ty - 20), start)
+            lowest = min(lowest, ty - 20)
+        self.line(x, lowest - 16, x + w, lowest - 16, 1, LINE)
+        return lowest - 36
+
+
     # ── 쇼츠 화면 ──
     def shorts_page(self, doc, top):
         # 카드를 SHORT_H + SHORT_GAP 간격으로 쌓는다. 카드 k가 화면 가운데에 오도록 위·아래 여백 = (보이는 창 − 카드) / 2
@@ -411,6 +582,11 @@ class VideoLayout(PageLayout):
 
 
 AVATARS = [(200, 90, 60), (60, 150, 110), (90, 110, 200), (170, 120, 50), (150, 70, 160), (70, 140, 170)]
+
+
+def avatar_color(name):
+    # 채널 이름마다 늘 같은 프로필 색
+    return AVATARS[sum(map(ord, name)) % len(AVATARS)]
 
 
 def played_time(total, k):
