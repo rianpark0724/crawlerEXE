@@ -71,9 +71,11 @@ class VideoLayout(PageLayout):
 
     # ── 머리글 ──
     def logo(self, x, mid):
-        # 빨간 둥근 재생 단추 + 흰 삼각형 + 'W·E·B 튜브'
+        # 로고 심볼(그림 icons/video_logo.png, 빨강을 입힘 — 없으면 빨간 둥근 재생 단추 + 흰 삼각형) + 'W·E·B 튜브'
+        s = len(self.items)
         self.round(x, mid - 10, 30, 20, 6, RED)
         self.play_icon(x + 12, mid, 7, ON_DARK)
+        self.icon('video_logo', x - 2, mid - 17, 34, RED, s)
         w = self.text_mid(x + 36, mid, 'W·E·B', 18, 'bold', FG)
         self.text_mid(x + 40 + w, mid, '튜브', 15, 'bold', FG)
         return x + 40 + w + 40

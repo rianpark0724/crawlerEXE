@@ -9,6 +9,20 @@
   "address": "event@webmarket.shop",
   "to": "나에게",
   "date": "오후 2:00",
+  "template": "promo",
+  "brand": "W·E·B 마켓",
+  "brand_color": [
+    214,
+    32,
+    52
+  ],
+  "headline": "블랙프라이데이 마지막 날, 장바구니 속 상품 최대 70% 할인",
+  "images": [
+    "shop/earbuds.png",
+    "shop/tumbler.png",
+    "shop/lamp.png"
+  ],
+  "cta": "할인 상품 보러 가기",
   "body": [
     "블랙프라이데이 마지막 날! 오늘 자정까지 최대 70% 할인합니다.",
     "장바구니에 담아 둔 상품에 추가 쿠폰이 도착했어요. 인기 상품: 무선 이어폰, 텀블러, {{러그|우산}}.",

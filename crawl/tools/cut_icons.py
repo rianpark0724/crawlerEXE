@@ -5,6 +5,7 @@
 # 실행 (crawl 폴더에서)
 #   python tools/cut_icons.py 시트.png                 시트 한 장 → 24개
 #   python tools/cut_icons.py like.png --name like     아이콘 한 개만 다시 (검은 바탕 흰 아이콘 한 장)
+#   python tools/cut_icons.py 시트.png --sheet mail      메일 사이트 시트 (MAIL_NAMES 순서)
 #   python tools/cut_icons.py --heart                   꽉 찬 하트(heart_fill.png)를 수식으로 그려 만듦 (쇼츠 '더블탭 좋아요')
 # Pillow가 필요하다 (개발 도구 전용 — 게임 실행에는 필요 없음)
 import math
@@ -23,6 +24,12 @@ NAMES = ['menu', 'search', 'mic', 'create', 'bell', 'more_vert',
          'play', 'pause', 'prev', 'next', 'volume', 'cc',
          'settings', 'theater', 'fullscreen', 'like', 'dislike', 'share',
          'save', 'more_horiz', 'comment', 'remix', 'shorts', 'sort']
+# 메일 사이트 시트 (S20, docs/IMAGE_PROMPTS_MAIL_ICONS.md) — python tools/cut_icons.py 시트.png --sheet mail
+MAIL_NAMES = ['inbox', 'star', 'snooze', 'sent', 'draft', 'promotions',
+              'report', 'trash', 'social', 'help', 'apps', 'edit',
+              'archive', 'mark_unread', 'move_to', 'back', 'print', 'open_new',
+              'reply', 'reply_all', 'forward', 'attachment', 'refresh', 'emoji']
+SHEETS = {'video': NAMES, 'mail': MAIL_NAMES}
 COLS, ROWS = 6, 4
 
 
@@ -42,12 +49,12 @@ def to_icon(gray):
     return icon
 
 
-def cut_sheet(path):
+def cut_sheet(path, names=NAMES):
     gray = Image.open(path).convert('L')
     cw, ch = gray.width / COLS, gray.height / ROWS
     inset = 0.04                                   # 칸 가장자리는 조금 안쪽부터 (옆 칸 그림이 넘어온 것 빼기)
     done = 0
-    for i, name in enumerate(NAMES):
+    for i, name in enumerate(names):
         col, row = i % COLS, i // COLS
         cell = gray.crop((int((col + inset) * cw), int((row + inset) * ch), int((col + 1 - inset) * cw), int((row + 1 - inset) * ch)))
         icon = to_icon(cell)
@@ -90,6 +97,8 @@ def main():
         icon = to_icon(Image.open(args[0]).convert('L'))
         icon.save(os.path.join(OUT, name + '.png'))
         print('저장:', name)
+    elif '--sheet' in args:
+        cut_sheet(args[0], SHEETS[args[args.index('--sheet') + 1]])
     else:
         cut_sheet(args[0])
 
