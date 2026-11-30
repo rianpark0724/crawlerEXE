@@ -20,7 +20,8 @@
 #   handle('@아이디'), subs, count('동영상 48개'), about(소개 표기 글), banner {image, crop: [u, v]}(그림의 가로 띠), section?, videos: [카드]
 #
 # 쇼츠 화면 (kind: shorts, S15-2) — 세로 카드가 위아래로 쌓인 피드. 화면에 카드 하나가 가운데, 재생 막대가 차면 다음 카드로
-#   cards: [{image, channel, title, tags, full, likes, comments}]
+#   cards: [{image, channel, title, tags, full, likes, comments, comment_list?}]
+#          comment_list: [{user, time, text, likes}] 이 있으면 그 카드 오른쪽에 댓글 창이 열림 (S20, text는 표기 글)
 #          title·tags는 표기 글 (해시태그에 [[링크]]·{{키워드 자리}} 가능), full은 '전체 동영상' 링크 표기 ([[시청 페이지|▶ 전체 동영상 보기]])
 import sys
 
@@ -625,6 +626,39 @@ class VideoLayout(PageLayout):
         self.exit_box(bottom + 1)
         return bottom - (pad - config.PAGE_BOTTOM_PAD)     # 마지막 카드도 화면 가운데에 올 수 있게
 
+    def short_comments(self, card, x, y, w, h):
+        # 쇼츠 댓글 창 (S20): 단추 줄 오른쪽에 둥근 판 — '댓글 N' · 정렬 · × / 댓글(둥근 프로필 · @이름 · 시각 / 글 / 좋아요 · 답글)
+        # / 맨 아래 '댓글 추가...' 칸. 댓글 글에 [[링크]]를 쓰면 먹을 수 있음 (다른 쇼츠·영상으로)
+        self.round(x, y, w, h, 14, SURFACE)
+        top = y + h
+        count = card.get('comments', str(len(card['comment_list'])))
+        self.text_mid(x + 18, top - 28, '댓글', 17, 'bold', FG)
+        self.text_mid(x + 18 + text_width('댓글', 17, 'bold') + 8, top - 28, count, 14, 'ui', SUB)
+        self.icon('sort', x + w - 70, top - 38, 20, FG, len(self.items))
+        self.line(x + w - 32, top - 20, x + w - 18, top - 34, 2, FG)          # ×
+        self.line(x + w - 32, top - 34, x + w - 18, top - 20, 2, FG)
+        self.line(x, top - 54, x + w, top - 54, 1, LINE)
+        cy = top - 70
+        floor = y + 64                                                     # 입력 칸 위까지만 (넘치는 댓글은 안 보임)
+        for c in card['comment_list']:
+            if cy < floor + 50:
+                break
+            self.circle(x + 16, cy - 30, 30, avatar_color(c['user']))
+            self.text_mid(x + 31 - text_width(c['user'][:1], 12, 'bold') / 2, cy - 15, c['user'][:1], 12, 'bold', ON_DARK)
+            nw = self.text_mid(x + 56, cy - 8, '@' + c['user'], 12, 'bold', FG)
+            self.text_mid(x + 64 + nw, cy - 8, c.get('time', '1일 전'), 11, 'ui', SUB)
+            ty = self.paragraph(c['text'], x + 56, cy - 18, w - 74, 13, FG, 19) - 4
+            s = len(self.items)
+            self.text_mid(x + 56, ty - 8, '▲', 10, 'ui', SUB)
+            self.icon('like', x + 54, ty - 16, 16, SUB, s)
+            lw = self.text_mid(x + 76, ty - 8, c.get('likes', '12'), 11, 'ui', SUB)
+            self.text_mid(x + 96 + lw, ty - 8, '답글', 11, 'bold', FG)
+            cy = ty - 30
+        self.line(x, y + 60, x + w, y + 60, 1, LINE)
+        self.circle(x + 16, y + 16, 30, (120, 80, 200))
+        self.round(x + 56, y + 14, w - 74, 34, 17, BG)
+        self.text_mid(x + 72, y + 31, '댓글 추가...', 13, 'ui', SUB)
+
     def short_card(self, card, x, y, w, h, i, n):
         # 모서리가 둥근 세로 영상(그림) + 아래 글 상자(@채널 · 구독 / 제목 / 해시태그 / ▶ 전체 동영상)
         # + 오른쪽 둥근 단추 줄 + 맨 오른쪽 위·아래 둥근 화살표
@@ -654,6 +688,9 @@ class VideoLayout(PageLayout):
             self.icon(name, bx + 11, by + 31, 24, FG, s)
             self.text_mid(bx + (46 - text_width(count, 11)) / 2, by + 8, count, 11, 'ui', FG)
             by += 70
+        if card.get('comment_list'):                          # 댓글 창이 열린 카드: 단추 줄 오른쪽에 (S20)
+            self.short_comments(card, bx + 64, y, config.SCREEN_W - 96 - (bx + 64), h)
+            return
         ax = config.SCREEN_W - 80                             # 이전·다음 화살표 (꾸밈)
         mid = y + h / 2
         for k, d in enumerate((1, -1)):
