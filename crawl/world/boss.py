@@ -265,6 +265,8 @@ class Portal:
         if self.tex is None:
             self.tex = new_canvas()
         cam = PageCam(self.py - config.SCREEN_H / 2)
+        reach = self.size + config.PORTAL_CREEP * self.life + 40          # 구멍이 가장 커졌을 때까지 보이는 높이만 그림
+        cam.lo, cam.hi = self.py - reach, self.py + reach
 
         def paint():
             fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, config.COLOR_BG)
@@ -275,8 +277,10 @@ class Portal:
     def draw(self, camera):
         if self.r < 2:
             return
-        if self.dirty or self.tex is None:
-            self.render()
+        self.since = getattr(self, 'since', 99) + 1
+        if self.tex is None or (self.dirty and self.since >= getattr(config, 'PORTAL_REDRAW_EVERY', 1)):
+            self.render()                                                  # (웹: 먹은 링크 색이 바래는 동안에도 몇 프레임에 한 번만)
+            self.since = 0
         sx, sy = self.cx, self.cy - camera.y
         fill_disc(sx, sy, self.r + 6, (0, 0, 0), 0.6)                    # 가장자리 그림자
         draw_disc(self.tex, self.px, config.SCREEN_H / 2, sx, sy, self.r)
@@ -644,6 +648,9 @@ class VaccineCore:
             for title, doc in site['docs'].items():
                 self.pool.append((doc, set(site['docs']), LAYOUTS[doc.get('layout', site['layout'])]))
         random.shuffle(self.pool)
+        limit = getattr(config, 'PORTAL_POOL', None)                  # 웹: 적게 (config 웹 부분)
+        if limit:
+            self.pool = self.pool[:limit]
         self.pages = {}
 
     def prepare_step(self):
@@ -653,17 +660,25 @@ class VaccineCore:
             self.make_pool()
             self.prep = 0
             self.scratch = None
+            self.prep_tick = 0
+        self.prep_tick += 1
+        if self.prep_tick % getattr(config, 'PORTAL_PREP_EVERY', 1):
+            return                                                       # 웹: 몇 프레임에 한 번만
         if self.prep >= len(self.pool):
             return
         doc, titles, layout = self.pool[self.prep]
-        self.prep += 1
         if doc['title'] not in self.pages:
             from world.stage import Page
             self.pages[doc['title']] = Page(doc, titles, layout)
+            self.prep_y = 0
         page = self.pages[doc['title']]
         if self.scratch is None:
             self.scratch = new_canvas()
-        cam = PageCam(page.height - config.SCREEN_H)
+        # 한 번에 한 화면씩 페이지 맨 아래까지 (구멍은 페이지 아무 데나 보여 주므로 — 위만 그려 두면 처음 열릴 때 멈칫)
+        cam = PageCam(page.height - config.SCREEN_H - self.prep_y)
+        self.prep_y += config.SCREEN_H
+        if self.prep_y >= page.height:
+            self.prep += 1
 
         def paint():
             page.draw(cam)

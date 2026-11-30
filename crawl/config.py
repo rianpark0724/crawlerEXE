@@ -860,3 +860,25 @@ if FROZEN:
 WEB = sys.platform == 'emscripten' or bool(os.environ.get('CRAWL_WEB'))
 if WEB:
     DARK_CELL = 16        # 암흑 모드 칸을 크게 (계산 4배 줄임)
+    HOME_SCROLL = 0       # 홈 맨 앞 사이트 창 스크롤 끔 (매 프레임 페이지 전체를 다시 그려 폰에서 느림)
+    PORTAL_POOL = 16      # 보스 구멍에 보여 줄 문서 수 (데스크톱은 전부 — 등장 동안 하나씩 준비하는 게 폰엔 무거움)
+    PORTAL_PREP_EVERY = 4 # 등장 동안 이 프레임마다 한 문서씩 준비
+    PORTAL_REDRAW_EVERY = 6   # 보스 구멍 속 페이지를 다시 그리는 간격 (프레임) — 링크를 먹은 뒤 색이 바래는 동안
+    BOSSCAM_ZOOM = 1.0    # 보스 카메라 기본 배율 1 (화면 전체를 매 프레임 늘리지 않게 — 기 모으기·발사 때만 당기고 빠짐)
+
+# 터치 조작 (ui/touch.py) — 화면 좌표 (1280×720, y 위로)
+TOUCH_STICK_R = 95        # 조이스틱 반지름 (px)
+TOUCH_STICK_HOME = (170, 150)   # 조이스틱을 잡지 않았을 때 보이는 자리
+TOUCH_STICK_AREA = 0.5    # 화면 왼쪽 이 비율 안을 대면 조이스틱
+TOUCH_DEAD = 0.15         # 가운데 이 비율 안은 안 민 것으로
+TOUCH_REACH = 170         # 끝까지 밀었을 때 목표점이 크롤러 앞으로 떨어지는 거리 (px) — 덜 밀면 가까이 → 천천히
+TOUCH_DASH = (1160, 310)  # [대쉬] 버튼 가운데 — [달리기] 바로 위
+TOUCH_DASH_R = 72
+TOUCH_RUN = (1160, 140)   # [달리기] 버튼 가운데 (오른쪽 아래, 엄지가 쉬는 자리)
+TOUCH_RUN_R = 58
+TOUCH_PAUSE = (1212, 640) # [II] 일시정지 버튼 (주소 띠를 톡 해도 됨)
+TOUCH_PAUSE_R = 28
+TOUCH_LOGO_W = 260         # 위쪽 띠 왼쪽 'CRAWL.EXE' 둘레 폭 — 길게 누르면 디버그 메뉴
+TOUCH_LOGO_H = 80          # 그 높이 (위쪽 띠보다 조금 아래까지)
+TOUCH_LOGO_HOLD = 0.8     # 디버그 메뉴를 여는 길게 누르기 (초)
+TOUCH_EDGE = 24           # 조이스틱 조준점이 화면 가장자리에서 이만큼 안쪽까지만 (크롤러가 화면 밖으로 안 나감)

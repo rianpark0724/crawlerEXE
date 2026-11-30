@@ -16,6 +16,15 @@ ORANGE_DIM = (120, 64, 18)
 BLUE = (110, 190, 255)
 BLUE_TOP = (190, 228, 255)
 BLUE_DIM = (40, 70, 100)
+
+
+def mix(c, k):
+    # 홈 바탕색(COLOR_BG)에 검정을 k만큼 섞은 색 — 그림자를 반투명 대신 불투명으로 (웹에서 반투명은 비쌈)
+    return tuple(int(v * (1 - k)) for v in c)
+
+
+SHADOW_LOGO = mix(config.COLOR_BG, 0.35)
+SHADOW_WIN = mix(config.COLOR_BG, 0.4)
 # 5×7 블록 글꼴 (로고 글자만) — 줄마다 '#'이 블록
 GLYPHS = {
     'C': ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
@@ -120,7 +129,7 @@ class HomeTitle:
             jx = math.sin(self.t * 60 + x) * 2 * k['kick']                 # 움찔
             w = s * g
             bx, by = x + (s - w) / 2 + jx, y + (s - w) / 2
-            fill_rect(bx + 3, by - 3, w, w, (0, 0, 0), 0.35)               # 그림자
+            fill_rect(bx + 3, by - 3, w, w, SHADOW_LOGO)                      # 그림자 (바탕과 미리 섞은 불투명 색 — 빠름)
             fill_rect(bx, by, w, w, k['color'])
             shine = max(0.0, 1 - abs(x - sweep) / 60)                       # 빛줄기와 가까울수록 밝게
             fill_rect(bx, by + w * 0.72, w, w * 0.28, k['top'])             # 윗면 밝게 (블록 느낌)
@@ -135,6 +144,7 @@ class SiteStack:
     def __init__(self, sites, page_top):
         self.sites = sites
         self.texs = [None] * len(sites)          # 사이트마다 첫 페이지를 그려 둔 텍스처 (한 프레임에 하나씩 만듦)
+        self.painted = {}                        # 사이트 번호 → 그려 둔 스크롤 위치 (같으면 다시 안 그림)
         self.front = 0                            # 맨 앞 창의 사이트 번호
         self.t = 0.0                              # 맨 앞 창이 된 뒤 지난 시간
         self.top = page_top
@@ -163,7 +173,9 @@ class SiteStack:
             i = self.texs.index(None)
             self.texs[i] = new_canvas()
             self.paint(i, 0.0)
-        self.paint(self.front, self.scroll())                # 맨 앞 창은 천천히 스크롤
+        s = self.scroll()
+        if s != self.painted.get(self.front):                # 맨 앞 창은 천천히 스크롤 — 위치가 바뀔 때만 다시 그림
+            self.paint(self.front, s)
 
     def scroll(self):
         page = self.sites[self.front][2]
@@ -171,6 +183,7 @@ class SiteStack:
         return min(room, max(0.0, self.t - 0.6) * config.HOME_SCROLL)
 
     def paint(self, i, scroll):
+        self.painted[i] = scroll
         page = self.sites[i][2]
 
         class Cam:                                           # 창 속 페이지를 그릴 가짜 카메라 (y만 씀)
@@ -218,14 +231,15 @@ class SiteStack:
         y -= camera.y
         if alpha <= 0:
             return
-        fill_rect(x + 8, y - 8, w, h, (0, 0, 0), 0.4 * alpha)                     # 그림자
+        if alpha >= 1:
+            fill_rect(x + 8, y - 8, w, h, SHADOW_WIN)                             # 그림자 (미리 섞은 불투명 색)
+        else:
+            fill_rect(x + 8, y - 8, w, h, (0, 0, 0), 0.4 * alpha)                 # 나타나거나 사라지는 중
         if self.texs[i] is not None:
             copy_texture(self.texs[i], 0, config.HUD_BAR_H, config.SCREEN_W, config.SCREEN_H - config.HUD_BAR_H,
-                         x, y, w, self.view_h, alpha)
+                         x, y, w, self.view_h, alpha, 0.0 if front else 0.45)     # 뒤 창은 어둡게
         else:
             fill_rect(x, y, w, self.view_h, config.COLOR_BG, alpha)
-        if not front:
-            fill_rect(x, y, w, self.view_h, (10, 12, 18), 0.45 * alpha)          # 뒤 창은 어둡게
         bh = config.HOME_BAR_H
         by = y + self.view_h
         fill_rect(x, by, w, bh, (34, 37, 46) if front else (26, 28, 35), alpha)   # 제목줄

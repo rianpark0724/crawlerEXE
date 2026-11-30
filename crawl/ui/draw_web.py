@@ -35,11 +35,48 @@ def is_mobile():
 # ── 창 ──
 def open_canvas(w=SW, h=SH, sync=False, **kw):
     global screen, cur, S
+    pygame.mixer.pre_init(22050, -16, 2, 2048)  # 소리: 원본(22050Hz)과 같게, 버퍼는 크게 — 한 프레임이 늦어도 소리가 끊기지(지직) 않게
     pygame.init()
     pygame.font.init()                          # 브라우저에선 pygame.init()이 글꼴을 켜 주지 않음
     S = 0.75 if is_mobile() else 1.0
+    if is_mobile():
+        go_fullscreen()                         # 폰: 다음 터치(손을 뗄 때)부터 전체 화면·가로 고정
     screen = pygame.display.set_mode((int(w * S), int(h * S)))
     cur = screen
+
+
+full = [False]
+
+
+FULLSCREEN_JS = """
+(function () {
+  if (window.crawlFull) return;
+  window.crawlFull = true;
+  function go() {
+    var el = document.documentElement;
+    if (document.fullscreenElement || !el.requestFullscreen) return;
+    el.requestFullscreen({navigationUI: 'hide'}).then(function () {
+      if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {});
+    }).catch(function () {});
+  }
+  document.addEventListener('touchend', go, true);
+  document.addEventListener('click', go, true);
+})();
+"""
+
+
+def go_fullscreen():
+    # 폰: 전체 화면 + 가로 고정 (주소창·시스템 막대가 사라져 화면이 커짐).
+    # 브라우저는 '사용자가 누른 그 순간(브라우저의 터치 처리 안)'에만 전체 화면을 허락한다 → 파이썬에서 직접 부르면 거절됨.
+    # 그래서 처음 한 번 페이지에 자바스크립트 리스너를 달아 두고, 손가락을 뗄 때마다 그 리스너가 전체 화면을 요청한다
+    if full[0]:
+        return
+    full[0] = True
+    try:
+        from platform import window
+        window.eval(FULLSCREEN_JS)
+    except Exception:
+        pass
 
 
 def close_canvas():
@@ -56,6 +93,7 @@ fps_text = [None, 0.0]
 
 
 def update_canvas():
+    flush_add()
     # 웹 시험 중: 오른쪽 아래에 fps (폰에선 F1 디버그를 못 켜서)
     import game_framework
     if fps_text[0] is None or abs(game_framework.fps - fps_text[1]) >= 1:
@@ -73,18 +111,24 @@ def hide_lattice():
 SDL_QUIT, SDL_KEYDOWN, SDL_MOUSEMOTION = pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEMOTION
 SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP = pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP
 SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F12, SDLK_m = pygame.K_ESCAPE, pygame.K_F1, pygame.K_F2, pygame.K_F12, pygame.K_m
+SDLK_F3 = pygame.K_F3
 SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT = 1, 3
+SDL_FINGERDOWN, SDL_FINGERUP, SDL_FINGERMOTION = pygame.FINGERDOWN, pygame.FINGERUP, pygame.FINGERMOTION
 
 
 class Event:
-    def __init__(self, type, key=None, x=0, y=0, button=0, touch=False):
-        self.type, self.key, self.x, self.y, self.button, self.touch = type, key, x, y, button, touch
+    def __init__(self, type, key=None, x=0, y=0, button=0, touch=False, finger=None):
+        self.type, self.key, self.x, self.y, self.button, self.touch, self.finger = type, key, x, y, button, touch, finger
 
 
 def get_events():
     out = []
     for e in pygame.event.get():
-        if e.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        if e.type in (pygame.FINGERDOWN, pygame.FINGERUP, pygame.FINGERMOTION):
+            out.append(Event(e.type, x=e.x * SW, y=e.y * SH, finger=e.finger_id, touch=True))   # 0~1 → 1280×720 (위가 0)
+        elif e.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            if getattr(e, 'touch', False):
+                continue                                         # 손가락이 흉내 낸 마우스는 버림 (손가락 이벤트로 따로 받음)
             x, y = e.pos[0] / S, e.pos[1] / S                     # 줄인 화면 → 1280×720 (위가 0, pico2d 이벤트와 같음)
             out.append(Event(e.type, x=x, y=y, button=getattr(e, 'button', 0), touch=getattr(e, 'touch', False)))
         elif e.type == pygame.KEYDOWN:
@@ -113,23 +157,28 @@ tmp_cache = {}           # (폭, 높이) → 투명 surface (반투명 도형을
 
 
 def alpha_shape(left, top, w, h, draw_fn):
-    # 반투명 도형: (left, top) 자리에 w×h 투명 surface를 깔고 draw_fn(surface, 원점 x, 원점 y)로 그린 뒤 화면에 섞어 얹음
-    w, h = max(1, int(w) + 2), max(1, int(h) + 2)
-    key = (w, h)
+    # 반투명 도형: (left, top) 자리에 w×h 투명 surface를 깔고 draw_fn(surface, 원점 x, 원점 y)로 그린 뒤 화면에 섞어 얹음.
+    # 화면 밖으로 뻗은 부분은 잘라 냄(멀리 날아간 탄·긴 경고선이 화면보다 큰 임시 그림을 만들던 것),
+    # 임시 그림 크기는 32px 단계로 올려 다시 씀
+    box = pygame.Rect(int(left) - 1, int(top) - 1, int(w) + 3, int(h) + 3).clip(cur.get_rect())
+    if box.w <= 0 or box.h <= 0:
+        return
+    key = ((box.w + 31) // 32 * 32, (box.h + 31) // 32 * 32)
     tmp = tmp_cache.get(key)
     if tmp is None:
-        if len(tmp_cache) > 300:
+        if len(tmp_cache) > 120:
             tmp_cache.clear()
         tmp = tmp_cache[key] = pygame.Surface(key, pygame.SRCALPHA)
-    tmp.fill((0, 0, 0, 0))
-    ox, oy = int(left) - 1, int(top) - 1
-    draw_fn(tmp, ox, oy)
-    cur.blit(tmp, (ox, oy))
+    area = pygame.Rect(0, 0, box.w, box.h)
+    tmp.fill((0, 0, 0, 0), area)
+    tmp.set_clip(area)
+    draw_fn(tmp, box.x, box.y)
+    tmp.set_clip(None)
+    cur.blit(tmp, box.topleft, area)
 
 
 def alpha_rect(r, c):
-    tmp_rect = pygame.Rect(0, 0, r.w, r.h)
-    alpha_shape(r.x, r.y, r.w, r.h, lambda s, ox, oy: s.fill(c, tmp_rect.move(1, 1)))
+    alpha_shape(r.x, r.y, r.w, r.h, lambda s, ox, oy: s.fill(c, r.move(-ox, -oy)))
 
 
 def alpha_poly(pts, c, width=0):
@@ -161,7 +210,10 @@ def fill_rect(x, y, w, h, color=config.COLOR_WHITE, alpha=1.0):
     elif alpha >= 0.95:                                           # 거의 불투명(암흑 모드 등): 섞지 않고 채움 — 훨씬 빠름
         cur.fill(color, r)
     else:
-        alpha_rect(r, rgba(color, alpha))
+        # 반투명 = 바탕 × (1 − a) + 색 × a → '곱하기 채우기' 한 번 + '더하기 채우기' 한 번 (C로 빠름, 화면 전체도 가벼움)
+        k = int(255 * (1 - alpha))
+        cur.fill((k, k, k), r, special_flags=pygame.BLEND_MULT)
+        cur.fill((int(color[0] * alpha), int(color[1] * alpha), int(color[2] * alpha)), r, special_flags=pygame.BLEND_ADD)
 
 
 def corners(cx, cy, w, h, angle):
@@ -169,13 +221,56 @@ def corners(cx, cy, w, h, angle):
     return [px(cx + lx * c - ly * s, cy + lx * s + ly * c) for lx, ly in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]
 
 
+add_layer = {'surf': None, 'box': None, 'target': None}   # 빛 도형을 모으는 검은 판 · 그린 범위 · 더할 곳
+
+
+def add_color(color, alpha):
+    a = min(1.0, alpha)
+    return (int(color[0] * a), int(color[1] * a), int(color[2] * a))
+
+
+def add_draw(fn, box):
+    # 빛(더하기) 도형: 화면 크기 검은 판에 불투명으로 그리고 범위만 기억 → blend_add(False)에서 그 범위만 한 번에 더함.
+    # (예전엔 도형마다 반투명 임시 surface — 화면을 가로지르는 레이저는 거의 화면 전체를 여러 번 섞어 폰에서 한 자리 fps)
+    lay = add_layer
+    if lay['surf'] is None or lay['surf'].get_size() != cur.get_size():
+        lay['surf'] = pygame.Surface(cur.get_size())
+    lay['target'] = cur
+    box = box.clip(lay['surf'].get_rect())
+    if box.w <= 0 or box.h <= 0:
+        return
+    if lay['box'] is not None:
+        u = lay['box'].union(box)
+        if u.w * u.h > 2 * (lay['box'].w * lay['box'].h + box.w * box.h):
+            flush_add()                                          # 멀리 떨어진 빛: 지금까지 모은 것을 먼저 더하고 새로 모음
+            lay['target'] = cur
+    fn(lay['surf'])
+    lay['box'] = box if lay['box'] is None else lay['box'].union(box)
+
+
+def flush_add():
+    lay = add_layer
+    if lay['box'] is not None:
+        lay['target'].blit(lay['surf'], lay['box'].topleft, lay['box'], special_flags=pygame.BLEND_ADD)
+        lay['surf'].fill((0, 0, 0), lay['box'])
+        lay['box'] = None
+
+
+def bbox(pts, pad=2):
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return pygame.Rect(int(min(xs)) - pad, int(min(ys)) - pad, int(max(xs) - min(xs)) + pad * 2 + 1, int(max(ys) - min(ys)) + pad * 2 + 1)
+
+
 def fill_poly(pts, color, alpha):
     if alpha <= 0.004:
         return
-    if alpha >= 0.995 and not add_mode[0]:
+    if add_mode[0]:
+        c = add_color(color, alpha)
+        add_draw(lambda s: pygame.draw.polygon(s, c, pts), bbox(pts))
+    elif alpha >= 0.995:
         pygame.draw.polygon(cur, color, pts)
     else:
-        alpha_poly(pts, rgba(color, alpha * (0.8 if add_mode[0] else 1.0)))
+        alpha_poly(pts, rgba(color, alpha))
 
 
 def fill_rect_rotated(cx, cy, w, h, angle, color=config.COLOR_WHITE, alpha=1.0):
@@ -187,10 +282,15 @@ def draw_line(x1, y1, x2, y2, width=1, color=config.COLOR_WHITE, alpha=1.0):
         return
     if width * S <= 1.6:                                          # 가는 선
         p1, p2 = px(x1, y1), px(x2, y2)
-        if alpha >= 0.995 and not add_mode[0]:
+        if add_mode[0]:
+            c = add_color(color, alpha)
+            add_draw(lambda s: pygame.draw.line(s, c, p1, p2, 1), bbox([p1, p2]))
+        elif alpha >= 0.995:
             pygame.draw.line(cur, color, p1, p2, 1)
         else:
-            alpha_line(p1, p2, rgba(color, alpha))
+            # 가는 반투명 선: 어두운 바탕색과 미리 섞은 불투명 선으로 (작은 투명 surface를 매번 만들지 않음 — 잘린 다리·그림자 등)
+            bg = config.COLOR_BG
+            pygame.draw.line(cur, tuple(int(bg[i] + (color[i] - bg[i]) * alpha) for i in range(3)), p1, p2, 1)
         return
     dx, dy = x2 - x1, y2 - y1
     length = math.hypot(dx, dy)
@@ -203,7 +303,10 @@ def draw_circle(x, y, r, width=1, color=config.COLOR_WHITE, alpha=1.0):
     if r * S < 1 or alpha <= 0.004:
         return
     cx, cy = px(x, y)
-    if alpha >= 0.995 and not add_mode[0]:
+    if add_mode[0]:
+        c, rr, wd = add_color(color, alpha), r * S, max(1, int(width * S))
+        add_draw(lambda s: pygame.draw.circle(s, c, (cx, cy), rr, wd), pygame.Rect(int(cx - rr) - 2, int(cy - rr) - 2, int(rr * 2) + 5, int(rr * 2) + 5))
+    elif alpha >= 0.995:
         pygame.draw.circle(cur, color, (cx, cy), r * S, max(1, int(width * S)))
     else:
         alpha_circle(cx, cy, r * S, rgba(color, alpha), max(1, int(width * S)))
@@ -213,7 +316,10 @@ def fill_circle(x, y, r, color=config.COLOR_WHITE, alpha=1.0):
     if r * S < 0.5 or alpha <= 0.004:
         return
     cx, cy = px(x, y)
-    if alpha >= 0.995 and not add_mode[0]:
+    if add_mode[0]:
+        c, rr = add_color(color, alpha), max(1, r * S)
+        add_draw(lambda s: pygame.draw.circle(s, c, (cx, cy), rr), pygame.Rect(int(cx - rr) - 2, int(cy - rr) - 2, int(rr * 2) + 5, int(rr * 2) + 5))
+    elif alpha >= 0.995:
         pygame.draw.circle(cur, color, (cx, cy), r * S)
     else:
         alpha_circle(cx, cy, max(1, r * S), rgba(color, alpha))
@@ -240,6 +346,8 @@ def fill_triangle(p1, p2, p3, color=config.COLOR_WHITE, alpha=1.0):
 
 
 def blend_add(on):
+    if not on:
+        flush_add()                                              # 모아 그린 빛 도형을 한 번에 더함
     add_mode[0] = on
 
 
@@ -247,10 +355,16 @@ def blend_add(on):
 round_cache = {}
 
 
+def size_step(v):
+    # 크기를 약 12% 간격 단계로 (빛덩이 크기가 매 프레임 조금씩 바뀌어도 같은 그림을 다시 씀)
+    if v < 8:
+        return max(2, int(v))
+    return int(round(1.12 ** round(math.log(v) / math.log(1.12))))
+
+
 def round_surface(kind, w, h, color, alpha):
-    w, h = max(2, int(w)), max(2, int(h))
-    a = int(alpha * 16) / 16                                     # 투명도는 16단계로 (캐시가 너무 커지지 않게)
-    key = (kind, w // 2 * 2, h // 2 * 2, color, a)
+    a = max(1, round(alpha * 8)) / 8                             # 밝기·투명도는 8단계로
+    key = (kind, size_step(w), size_step(h), color, a)
     surf = round_cache.get(key)
     if surf is None:
         if len(round_cache) > 600:
@@ -310,10 +424,14 @@ width_cache = {}
 
 
 def get_font(size, kind='ui', scaled=False):
-    key = (kind, size, scaled)
+    # 글꼴은 '실제 픽셀 크기'마다 하나 — 0.75배로 줄여 같은 크기가 되는 글은 같은 글꼴을 씀 (글꼴 읽기가 무거움)
+    px_size = max(6, int(round(size * S))) if scaled else size
+    name = FONT_FILES.get(kind, FONT_FILES['ui'])
+    key = (name, px_size)
     if key not in fonts:
-        px_size = max(6, int(round(size * S))) if scaled else size
-        fonts[key] = pygame.font.Font(os.path.join(FONT_DIR, FONT_FILES.get(kind, FONT_FILES['ui'])), px_size)
+        # (메모리에서 여는 Font(BytesIO)는 브라우저 pygame에서 'can't access resource on platform' → 파일 경로로.
+        #  웹 빌드 글꼴은 쓰는 글자만 남겨 0.13MB라 크기마다 읽어도 가벼움)
+        fonts[key] = pygame.font.Font(os.path.join(FONT_DIR, name), px_size)
     return fonts[key]
 
 
@@ -327,8 +445,14 @@ def text_width(text, size, kind='ui'):
     return w
 
 
+height_cache = {}
+
+
 def text_height(size, kind='ui'):
-    return get_font(size, kind).get_height()
+    h = height_cache.get((size, kind))
+    if h is None:
+        h = height_cache[(size, kind)] = get_font(size, kind).get_height()
+    return h
 
 
 def draw_static_text(x, y, text, size, color=config.COLOR_WHITE, alpha=1.0, kind='ui'):
@@ -386,6 +510,9 @@ images = {}
 def get_image(name):
     if name not in images:
         path = os.path.join(config.IMAGE_DIR, name)
+        jpg = os.path.splitext(path)[0] + '.jpg'                  # 웹 빌드는 사진을 JPEG로 바꿔 넣음 (build_web.py)
+        if not os.path.exists(path) and os.path.exists(jpg):
+            path = jpg
         try:
             surf = pygame.image.load(path)
             surf = surf.convert_alpha() if surf.get_alpha() is not None or surf.get_bitsize() == 32 else surf.convert()
@@ -414,6 +541,7 @@ def render_into(tex, fn):
     try:
         fn()
     finally:
+        flush_add()
         cur = prev
     versions[id(tex)] = versions.get(id(tex), 0) + 1
 
@@ -425,11 +553,18 @@ def src_rect(sx, sy, sw, sh, tex):
 
 
 masks = {}
+disc_cache = {}          # 텍스처 id → (열쇠, 원으로 잘라 둔 그림) — 보스 구멍
 
 
 def draw_disc(tex, sx, sy, dx, dy, r, strip=3):
     # 원 모양 창: 텍스처의 (sx, sy) 둘레를 반지름 r 원으로 잘라 화면 (dx, dy)에 (좌표는 화면 좌표, y 위로)
-    d = max(2, int(r * 2 * S))
+    d = max(4, int(r * 2 * S) // 4 * 4)                            # 크기는 4px 단계 (조금씩 커지는 구멍도 같은 그림을 다시 씀)
+    key = (id(tex), versions.get(id(tex), 0), d, int(sx), int(sy))
+    hit = disc_cache.get(id(tex))
+    cx, cy = px(dx, dy)
+    if hit is not None and hit[0] == key:
+        cur.blit(hit[1], (cx - d / 2, cy - d / 2))
+        return
     mask = masks.get(d)
     if mask is None:
         if len(masks) > 40:
@@ -441,23 +576,28 @@ def draw_disc(tex, sx, sy, dx, dy, r, strip=3):
     tx, ty = sx * S - d / 2, (SH - sy) * S - d / 2
     tmp.blit(tex, (0, 0), pygame.Rect(int(tx), int(ty), d, d))
     tmp.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-    cx, cy = px(dx, dy)
+    disc_cache[id(tex)] = (key, tmp)
     cur.blit(tmp, (cx - d / 2, cy - d / 2))
 
 
 copy_cache = {}
 
 
-def copy_texture(tex, sx, sy, sw, sh, x, y, w, h, alpha=1.0):
-    # 텍스처의 일부(SDL 좌표)를 화면 (x, y, w, h — 왼쪽 아래)에 늘려 그림. 텍스처가 그대로면 줄인 그림을 다시 씀
+def copy_texture(tex, sx, sy, sw, sh, x, y, w, h, alpha=1.0, dim=0.0):
+    # 텍스처의 일부(SDL 좌표)를 화면 (x, y, w, h — 왼쪽 아래)에 늘려 그림. 텍스처가 그대로면 줄인 그림을 다시 씀.
+    # dim(0~1): 그만큼 어둡게 — 줄인 그림을 만들 때 한 번 곱해 캐시 (매 프레임 반투명 막을 덮는 것보다 훨씬 쌈)
     dst = rect_of(x, y, w, h)
-    key = (id(tex), sx, sy, sw, sh, dst.size)
+    key = (id(tex), sx, sy, sw, sh, dst.size, dim)
     hit = copy_cache.get(key)
     ver = versions.get(id(tex), 0)
     if hit is None or hit[0] != ver:
         if len(copy_cache) > 40:
             copy_cache.clear()
-        hit = copy_cache[key] = (ver, pygame.transform.scale(tex.subsurface(src_rect(sx, sy, sw, sh, tex)), dst.size))
+        surf = pygame.transform.scale(tex.subsurface(src_rect(sx, sy, sw, sh, tex)), dst.size)
+        if dim > 0:
+            k = int(255 * (1 - dim))
+            surf.fill((k, k, k), special_flags=pygame.BLEND_MULT)
+        hit = copy_cache[key] = (ver, surf)
     surf = hit[1]
     if alpha < 0.995:
         surf.set_alpha(int(255 * max(0.0, alpha)))
@@ -505,25 +645,44 @@ def blit_scaled(src, dst):
 
 def end_view(cx, cy, scale, ox=0.0, oy=0.0, backdrop=None):
     global cur
+    flush_add()
     cur = screen
     src, dst = view_rects(cx, cy, scale, ox, oy)
+    if abs(scale - 1) < 0.002:                                  # 배율 1: 늘리지 않고 그대로 옮겨 붙임 (흔들림만)
+        screen.blit(zoom_target, (0, 0), src_rect(*src, zoom_target))
+        return
     if scale < 1 and backdrop is not None:
         backdrop(dst, scale)
     blit_scaled(src, dst)
 
 
-def end_zoom(cx, cy, scale, tear=0.0):
+zoom_keep = {'key': None, 'full': None}   # 죽어서 멈춘 동안 늘려 둔 화면 (keep)
+
+
+def end_zoom(cx, cy, scale, tear=0.0, keep=False):
+    # keep: 화면이 멈춘 동안 — 늘린 화면을 한 번만 만들어 두고 다시 씀 (play_mode가 그동안 세상을 다시 그리지 않음)
     global cur
+    flush_add()
     cur = screen
     w, h = SW / scale, SH / scale
     left = max(0.0, min(SW - w, cx - w / 2))
     top = max(0.0, min(SH - h, (SH - 1 - cy) - h / 2))
-    if tear <= 0:
-        blit_scaled((left, top, w, h), (0, 0, SW, SH))
+    key = (int(left), int(top), int(w), int(h))
+    if keep and zoom_keep['key'] == key:
+        full = zoom_keep['full']
     else:
+        s = src_rect(left, top, w, h, zoom_target)
+        full = pygame.transform.scale(zoom_target.subsurface(s), screen.get_size())
+        zoom_keep['key'], zoom_keep['full'] = (key, full) if keep else (None, None)
+    if tear <= 0:
+        screen.blit(full, (0, 0))
+    else:
+        # 티어링: 늘린 화면을 가로 띠마다 좌우로 어긋나게 옮겨 붙임 (색 물듦은 생략)
         screen.fill((0, 0, 0))
         n = config.TEAR_STRIPS
-        for i in range(n):                                          # 가로 띠마다 좌우로 어긋남 (색 물듦은 생략)
-            dx = random.uniform(-1, 1) * tear * config.TEAR_PX
-            blit_scaled((left, top + h * i / n, w, max(1, h / n)), (dx, SH * i / n, SW, max(1, SH / n)))
+        sh = screen.get_height()
+        for i in range(n):
+            dx = random.uniform(-1, 1) * tear * config.TEAR_PX * S
+            y0, y1 = int(sh * i / n), int(sh * (i + 1) / n)
+            screen.blit(full, (dx, y0), pygame.Rect(0, y0, full.get_width(), max(1, y1 - y0)))
     return (cx - left) * scale, SH - 1 - ((SH - 1 - cy) - top) * scale

@@ -6,7 +6,9 @@ import math
 import random
 
 from ui.screen import (get_events, SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F12, SDLK_m, SDL_MOUSEMOTION,
-                       SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT)   # 데스크톱·웹 공통
+                       SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT,
+                       SDL_FINGERDOWN, SDL_FINGERUP, SDL_FINGERMOTION, go_fullscreen, SDLK_F3)   # 데스크톱·웹 공통
+from ui import touch, dev_menu
 
 import config
 import game_framework
@@ -87,6 +89,8 @@ run_log = []                  # 이번 판 사이트별 기록 [{name, time, par
 warm_canvas = [None]          # 문서를 미리 그려 보는 빈 텍스처 (S19-3)
 goal_reveal = [None]          # 목표 키워드 등장 연출이 시작된 뒤 지난 시간 (None = 연출 없음)
 home_deco = [None]            # 홈 꾸밈 (블록 글자 로고, 사이트 창 더미) — 홈에서만
+dev_god = [False]             # 디버그 메뉴 무적
+still_ready = [False]         # 웹: 죽어서 멈춘 화면을 그려 두었는지 (draw)
 grinder = None                # crawl://final의 데이터 깔때기 (완전 클리어 때만)
 final_time = None             # 크롤러가 다 갈린 순간의 전체 시간 (이때 시간이 멈춤)
 respawn_t = 0.0               # 다 짜낸 뒤 눈이 튀어나오기까지 남은 시간
@@ -276,7 +280,7 @@ def show_page(new_page):
     else:
         body.place(*page.spawn())                   # 문서 이동: 같은 몸을 맨 위에 다시 세움 (자란 마디·잃은 다리 유지)
     body.on_land = on_land                          # 착지 이벤트 연결
-    body.safe = site is not None and site['id'] == 'codex' and not isinstance(new_page, CrawlPage)   # 도감 관찰: 안 맞음
+    body.safe = (site is not None and site['id'] == 'codex' and not isinstance(new_page, CrawlPage)) or dev_god[0]   # 도감 관찰·디버그 무적: 안 맞음
     if not isinstance(new_page, CrawlPage):
         body.iframe = max(body.iframe, config.ARRIVE_IFRAME)   # 새 문서에 들어오면 잠깐 무적 (들어오자마자 맞지 않게)
     fade = config.PAGE_FADE_TIME
@@ -405,7 +409,7 @@ def update_final():
         total = grinder.total(final_time)
         grade = grinder.grade(final_time)[0]
         sound.play('clear')                           # 최종 점수·등급 쾅
-        if not save.dev_unlock[0] and stage_order is not config.BOSS_DEMO_ORDER:   # 보스 데모 점수는 기록 안 함
+        if not save.dev_unlock[0] and not save.dev_used[0] and stage_order is not config.BOSS_DEMO_ORDER:   # 보스 데모 점수는 기록 안 함
             grinder.best, new = save.record_run(crawler_kind, total, final_time, grade)   # 최고 기록·등급·해금 저장
             grinder.unlocks = list(site_unlocks) + new                # 마지막 사이트(메일)를 넘겨 해금된 것도 함께
     if final_time is not None:
@@ -659,13 +663,19 @@ def exit_choices():
 PAUSE_SLOTS = [('resume', '계속'), ('restart', '다시 크롤링'), ('home', '홈')]
 
 
+def can_pause():
+    # 지금 일시정지를 쓸 수 있는지 — 사이트 문서에서만 (홈·도감·crawl:// 페이지·창이 열리는 중·탈출·죽음엔 없음)
+    return paused[0] or not (isinstance(page, CrawlPage) or opening is not None or lost or cleared or frozen[0]
+                             or site['id'] in ('home', 'codex'))
+
+
 def toggle_pause():
     # ESC (S10-8): 사이트 문서에서만. 머리에서 네모 눈이 톡 빠져나와 칸을 고르고, 몸은 멈춘 자리에 그대로. 다시 누르면 계속
     global pause_eye, charge
     if paused[0]:
         resume_play()
         return
-    if isinstance(page, CrawlPage) or opening is not None or lost or cleared or frozen[0] or site['id'] in ('home', 'codex'):
+    if not can_pause():
         return                                        # (홈 페이지에선 일시정지 없음)
     paused[0] = True
     head = body.segs[0]
@@ -742,6 +752,19 @@ def handle_events():
     for event in get_events():
         if event.type == SDL_QUIT:
             game_framework.quit()
+        elif event.type == SDL_KEYDOWN and event.key == SDLK_F3:
+            dev_menu.toggle()                         # 디버그 메뉴 (개발용)
+        elif dev_menu.is_open() and event.type in (SDL_MOUSEBUTTONDOWN, SDL_FINGERDOWN, SDL_FINGERUP, SDL_MOUSEMOTION):
+            if event.type == SDL_MOUSEMOTION:
+                mouse_x, mouse_y = event.x, config.SCREEN_H - 1 - event.y
+            elif event.type == SDL_FINGERUP:
+                touch.up(event.finger)
+            else:
+                if event.type == SDL_FINGERDOWN:
+                    touch.down(event.finger, event.x, config.SCREEN_H - 1 - event.y, crawler_kind, True, False)
+                action = dev_menu.click(event.x, config.SCREEN_H - 1 - event.y, dev_ctx())
+                if action is not None:
+                    dev_do(action)
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
             toggle_pause()                             # 일시정지 (종료는 홈의 '종료' 칸 또는 창 닫기)
         elif event.type == SDL_KEYDOWN and event.key == SDLK_m:
@@ -755,10 +778,13 @@ def handle_events():
                     wizard_info()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_F2:
             toggle_hazard(*mouse_world())   # 시험용 위험 지점 만들기/지우기 (S08) — 누른 순간의 커서 자리
+        elif event.type in (SDL_FINGERDOWN, SDL_FINGERUP, SDL_FINGERMOTION) and getattr(event, 'finger', None) is not None:
+            touch_event(event)                        # 웹 터치 조작 (ui/touch.py)
         elif event.type == SDL_MOUSEMOTION:
             # 마우스 이벤트 y는 위가 0 → 아래가 0인 pico2d 좌표로 뒤집는다
             mouse_x = event.x
             mouse_y = config.SCREEN_H - 1 - event.y
+            touch.on[0] = False                       # 마우스를 쓰면 터치 조작은 숨김
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT and isinstance(body, TriBody):
             if not paused[0] and wiz is None:
                 body.order_dash(*mouse_world())   # △ 좌클릭: 클릭 지점까지 직진 돌진 (일시정지·설치 마법사 중엔 눈만 움직임)
@@ -767,9 +793,186 @@ def handle_events():
         elif event.type == SDL_MOUSEBUTTONUP and event.button == SDL_BUTTON_LEFT:
             left_down = False
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_RIGHT:
-            if body.start_wave(target_x, target_y):   # □ WAVE 점프 돌진 (재사용 대기 중이면 무시)
-                sound.play('jump')                    # 휙
-                footprints.append(None)               # 뛰면 발자국이 끊긴다 (되돌리기 봇이 길을 잃음)
+            dash(target_x, target_y)
+
+
+def dash(tx, ty):
+    # 우클릭 능력 (□ WAVE · △ FOLD · ○ BALL) — (tx, ty) 쪽으로
+    if body.start_wave(tx, ty):                       # 재사용 대기 중이면 무시
+        sound.play('jump')                            # 휙
+        footprints.append(None)                       # 뛰면 발자국이 끊긴다 (되돌리기 봇이 길을 잃음)
+
+
+def touch_event(event):
+    # 손가락 하나의 닿음·움직임·뗌 → 조이스틱·버튼 (ui/touch.py가 판단, 여기선 그 결과를 게임 동작으로)
+    global mouse_x, mouse_y, left_down
+    x, y = event.x, config.SCREEN_H - 1 - event.y     # 위가 0 → 화면 좌표(y 위로)
+    eye = eye_picking()
+    if not eye:
+        touch.tap[0] = None
+    if event.type == SDL_FINGERDOWN:
+        go_fullscreen()                               # 폰: 전체 화면 리스너 (처음 한 번)
+        what = touch.down(event.finger, x, y, crawler_kind, eye, can_pause())
+    elif event.type == SDL_FINGERMOTION:
+        what = touch.move(event.finger, x, y, crawler_kind)
+    else:
+        touch.up(event.finger)
+        what = None
+    if what == 'pause':
+        toggle_pause()
+    elif what == 'dash' and not paused[0] and wiz is None:
+        hx, hy = body.segs[0].x, body.segs[0].y
+        vx, vy = touch.vector()
+        if vx == 0 and vy == 0:                        # 조이스틱을 안 밀었으면 머리가 향한 쪽으로
+            a = body.segs[0].angle
+            vx, vy = math.cos(a), math.sin(a)
+        if isinstance(body, TriBody):
+            dash(*mouse_world())                       # △: 조준점 쪽으로 FOLD
+        else:
+            dash(hx + vx * config.TOUCH_REACH, hy + vy * config.TOUCH_REACH)
+    elif isinstance(what, tuple):                      # △: 톡 = 그 자리로 돌진, 끌기 = 조준점만
+        mouse_x, mouse_y = what[1], what[2]
+        if what[0] == 'tap' and not paused[0] and wiz is None:
+            body.order_dash(*mouse_world())
+    left_down = touch.running()                        # [달리기]를 누르는 동안 질주
+
+
+def dev_ctx():
+    # 디버그 메뉴에 줄 지금 상태
+    from world.enemies import KINDS
+    names = codex.load()['entries']
+    return {'sites': [(sid, load_site(sid)['name']) for sid in config.STAGE_ORDER],
+            'docs': list(site['docs']) if site is not None else [],
+            'enemies': [(k, names[k]['name'] if k in names else k) for k in KINDS if k != 'core'],
+            'god': dev_god[0], 'boss': boss_here() is not None}
+
+
+def dev_do(action):
+    # 디버그 메뉴 버튼의 할 일. 한 번이라도 쓰면 이번 실행 동안 기록·해금 저장 안 함
+    global body, crawler_kind, data_count, cleared, clear_timer, clear_spot
+    kind = action[0]
+    if kind == 'close':
+        dev_menu.toggle(False)
+        return
+    save.dev_used[0] = True
+    msg = ''
+    go = kind in ('home', 'codex', 'site', 'bossdemo', 'doc', 'goal_doc', 'clear')   # 화면이 바뀌는 것 → 메뉴 닫음
+    if kind == 'home':
+        open_home()
+    elif kind == 'codex':
+        open_codex()
+    elif kind == 'bossdemo':
+        init('bossdemo')
+    elif kind == 'site':
+        if action[1] == 'tutorial':
+            init('tutorial')
+        else:
+            enter_site(action[1])                     # 지금 몸·데이터 그대로 그 사이트 입구로
+    elif kind == 'doc' and not isinstance(page, CrawlPage):
+        go_to(action[1], False)
+    elif kind == 'goal_doc' and goal['page'] and not isinstance(page, CrawlPage):
+        go_to(goal['page'], False)
+    elif kind == 'clear' and not isinstance(page, CrawlPage) and page.goals:
+        cleared, clear_timer, clear_spot = True, config.CLEAR_DELAY, page.goals[0]
+        sound.play('clear')
+    elif kind == 'heal':
+        msg = '다리 회복 +%d' % body.heal_legs()
+    elif kind == 'grow':
+        if body.can_grow():
+            body.grow(action[1])
+            msg = '자람' + (' (' + action[1].upper() + ')' if action[1] else '')
+        else:
+            msg = '더 못 자람 (최대)'
+    elif kind == 'god':
+        dev_god[0] = not dev_god[0]
+        body.safe = dev_god[0]
+        msg = '무적 ' + ('켬' if dev_god[0] else '끔')
+    elif kind == 'data':
+        data_count += 10
+        msg = 'DATA +10'
+    elif kind == 'kind':
+        head = body.segs[0]
+        crawler_kind = action[1]
+        body = make_body(head.x, head.y)             # 그 자리에서 새 몸 (시작 크기)
+        body.on_land = on_land
+        body.safe = dev_god[0]
+        msg = config.KIND_INFO[crawler_kind]['name'] + '(으)로'
+    elif kind == 'spawn':
+        msg = dev_spawn(action[1])
+    elif kind in ('phase', 'gold', 'kill'):
+        boss = boss_here()
+        if boss is None:
+            msg = '보스가 없음'
+        elif kind == 'phase':
+            boss.phase, boss.intro = action[1], None
+            msg = '페이즈 %d' % action[1]
+        elif kind == 'gold':
+            boss.intro = None
+            boss.bits = boss.need()
+            boss.place_gold()
+            msg = '과부하 링크'
+        else:
+            boss.defeated = True
+            boss.start_dying()
+            msg = '격파'
+    elif kind == 'f1':
+        debug_view.toggle()
+    if go:
+        dev_menu.toggle(False)
+    dev_menu.state['msg'] = msg
+
+
+def dev_spawn(key):
+    # 적 하나를 지금 문서에 — 자리를 스스로 고르는 적은 그 규칙대로, 아니면 크롤러 오른쪽 위에
+    from world.enemies import KINDS
+    if isinstance(page, CrawlPage):
+        return '사이트 문서에서만'
+    cls = KINDS[key]
+    try:
+        if hasattr(cls, 'place'):
+            enemy = cls.place(page, page.enemies)
+        else:
+            head = body.segs[0]
+            enemy = cls(min(config.SCREEN_W - 80, head.x + 180), head.y + 80)
+    except Exception:
+        enemy = None
+    if enemy is None:
+        return '이 페이지에선 못 놓음'
+    page.enemies.append(enemy)
+    return '소환: ' + key
+
+
+def eye_picking():
+    # 눈알로 칸을 고르는 중인지 (일시정지 · 설치 마법사 · 깔때기 뒤)
+    return paused[0] or wiz is not None or (grinder is not None and getattr(grinder, 'eye', None) is not None)
+
+
+def in_view(x, y):
+    # 조준점을 화면(보이는 창) 안으로 — 조이스틱은 '크롤러 앞'이 목표라 가장자리에서 화면 밖으로 나가지 않게.
+    # 아래·위로 가면 카메라가 따라가며 보이는 창이 옮겨 가므로 계속 내려갈 수는 있음
+    m = config.TOUCH_EDGE
+    view_h = config.SCREEN_H - config.HUD_BAR_H
+    return (max(m, min(config.SCREEN_W - config.SCROLL_W - m, x)),
+            max(camera.y + m, min(camera.y + view_h - m, y)))
+
+
+def aim(ax, ay, eye=False):
+    # 조준점(월드). 마우스면 커서가 가리키는 곳. 터치면:
+    #   조이스틱을 밀고 있으면 (ax, ay)에서 민 방향·세기만큼 앞 (□·○, 그리고 눈알 고르기에선 △도)
+    #   눈알 고르기에서 톡 했으면 그 자리 · △는 톡·끈 자리(커서) · 아무것도 안 하면 제자리
+    global mouse_x, mouse_y
+    if not touch.on[0]:
+        return mouse_world()
+    vx, vy = touch.vector()
+    if (vx or vy) and (eye or crawler_kind != 'tri'):
+        touch.tap[0] = None
+        return in_view(ax + vx * config.TOUCH_REACH, ay + vy * config.TOUCH_REACH)
+    if eye and touch.tap[0] is not None:
+        mouse_x, mouse_y = touch.tap[0]
+        return mouse_world()
+    if crawler_kind == 'tri':
+        return mouse_world()
+    return ax, ay
 
 
 def check_hits():
@@ -1580,6 +1783,12 @@ def go_to(title, back):
 def update():
     global target_x, target_y, next_doc, play_time, fade, opening, messages, clear_timer, hit_stop, shake, data_flash
     update_music()                                    # 장소·보스 상태에 맞는 배경음 층
+    touch.update(game_framework.frame_time)           # 터치한 자리 고리 · CRAWL.EXE 길게 누르기
+    if touch.dev_toggle[0]:
+        touch.dev_toggle[0] = False
+        dev_menu.toggle()
+    if dev_menu.is_open():
+        return                                        # 디버그 메뉴: 게임은 멈춤
     sound.update(game_framework.frame_time)          # 배경음 층 크기를 천천히 옮김 (멈칫·창 열림 중에도)
     shake = max(0.0, shake - game_framework.frame_time)
     fade = max(0.0, fade - game_framework.frame_time)   # 새 페이지 밝아짐 (설치 마법사처럼 일찍 끝나는 경우에도)
@@ -1612,7 +1821,7 @@ def update():
         return
     if paused[0]:
         # 일시정지: 세상·몸은 멈추고, 빠져나온 네모 눈만 커서를 따라 뛰어 칸 위에 서서 고른다
-        target_x, target_y = mouse_world()
+        target_x, target_y = aim(pause_eye.x, pause_eye.y, True)
         pause_eye.update(game_framework.frame_time, target_x, target_y)
         update_charge(game_framework.frame_time)
         if next_doc is not None:
@@ -1624,7 +1833,7 @@ def update():
         return
     if wiz is not None and wiz['state'] != 'done':
         # 설치 마법사: 옛 몸은 흩어지고 눈만 남아 칸을 고른다. 미리보기 크롤러가 움직이고, 설치하면 몸이 차례로 만들어짐
-        target_x, target_y = mouse_world()
+        target_x, target_y = aim(wiz['eye'].x, wiz['eye'].y, True) if wiz.get('eye') is not None else mouse_world()
         update_wizard(game_framework.frame_time)
         update_charge(game_framework.frame_time)
         page.update(game_framework.frame_time)
@@ -1634,7 +1843,8 @@ def update():
             wizard_action(action, rect)
         return
     # 커서의 월드 좌표는 매 프레임 다시 계산한다 — 마우스를 가만히 둬도 카메라가 움직이면 가리키는 곳이 바뀐다
-    target_x, target_y = mouse_world()
+    anchor = grinder.eye if grinder is not None and getattr(grinder, 'eye', None) is not None else body.segs[0]
+    target_x, target_y = aim(anchor.x, anchor.y, anchor is not body.segs[0])
     body.update(target_x, target_y, game_framework.frame_time, left_down)
     if not update_feed(game_framework.frame_time):   # 쇼츠 화면은 카메라가 카드 단위로 넘어감
         camera.update(body.segs[0].y, game_framework.frame_time)
@@ -1928,86 +2138,91 @@ def draw():
     boss = boss_here() if zoom <= 1 else None
     if zoom > 1 or boss is not None:
         begin_zoom()                                  # 죽는 중·보스 아레나: 페이지·크롤러를 텍스처에 그렸다가 확대해서 보여 줌
-    fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, config.COLOR_BG)   # 남색 배경
-    # 화면 흔들림: 그리는 동안만 카메라를 위아래로 흔들고 HUD 전에 되돌린다 (갈수록 잦아듦)
     camera_y = camera.y
-    if shake > 0:
-        camera.y += math.sin(shake * config.SHAKE_FREQ) * config.SHAKE_AMP * shake / config.SHAKE_TIME
-    final_page = grinder is not None and isinstance(page, CrawlPage) and page.title == 'final'
-    if isinstance(page, CrawlPage):
-        page.draw(camera, wizard_fill())              # crawl:// 페이지: 글줄 + 메뉴 칸 (마법사 '마침'은 저절로 차오름)
-        if wiz is not None:
-            draw_wizard()                             # 설치 마법사: 미리보기·만들어지는 몸·눈
-        if final_page:
-            grinder.draw_under(camera)                # 깔때기 안쪽·통 (크롤러 아래)
-    else:
-        page.draw(camera)
-        if home_deco[0] is not None:
-            for deco in home_deco[0]:
-                deco.draw(camera)                     # 홈: 블록 글자 로고 · 사이트 창 더미
-        draw_chew_spots()                             # 먹은 링크 껍데기 = 다음 문서로 가는 구멍 자리
-        draw_feed()                                   # 쇼츠: 재생 막대 · 넘어가기 경고
-        if arrive_hole[0] > 0:                        # 새 문서 맨 위의 도착 구멍이 메워지는 중
-            sx, sy = camera.to_screen(*page.spawn())
-            draw_hole(sx, sy, config.CHEW_HOLE_R * 1.6 * arrive_hole[0] / config.ARRIVE_HOLE_TIME, play_time, 7)
-    leak.draw(camera)                                 # 구멍에서 새어 나오는 0·1
-    draw_hazards()
-    for enemy in page.enemies:
-        enemy.draw(camera)
-    if cleared and clear_spot is not None and clear_timer > 0:
-        # 키워드를 먹은 순간: 키워드 자리에서 금색 원 두 겹이 퍼진다
-        x, y, w, h = clear_spot
-        k = 1 - clear_timer / config.CLEAR_DELAY
-        for r in (k, k * 0.6):
-            draw_circle(x + w / 2, y + h / 2 - camera.y, 6 + config.CLEAR_FX_R * r, 3, config.COLOR_GOLD, 1 - k)
-    if is_dark():
-        darkness.draw(camera, body, page)             # 암흑 모드: 발 주변만 보이고 나머지는 까맘 — 크롤러·일시정지 화면·HUD는 그 위 (가려지지 않게)
-        draw_trail()                                  # 보스 추격: 빨간 '격리 경로' 링크 (어둠 속에서도 깜빡임)
+    # 웹: 죽어서 '응답 없음'으로 멈춘 동안은 세상이 그대로라 확대한 화면을 한 번만 그려 두고 다시 씀 (폰에서 무거움)
+    still = getattr(config, 'WEB', False) and zoom > 1 and frozen[0] and still_ready[0]
+    if not still:
+        fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, config.COLOR_BG)   # 남색 배경
+        # 화면 흔들림: 그리는 동안만 카메라를 위아래로 흔들고 HUD 전에 되돌린다 (갈수록 잦아듦)
+        if shake > 0:
+            camera.y += math.sin(shake * config.SHAKE_FREQ) * config.SHAKE_AMP * shake / config.SHAKE_TIME
+        final_page = grinder is not None and isinstance(page, CrawlPage) and page.title == 'final'
+        if isinstance(page, CrawlPage):
+            page.draw(camera, wizard_fill())              # crawl:// 페이지: 글줄 + 메뉴 칸 (마법사 '마침'은 저절로 차오름)
+            if wiz is not None:
+                draw_wizard()                             # 설치 마법사: 미리보기·만들어지는 몸·눈
+            if final_page:
+                grinder.draw_under(camera)                # 깔때기 안쪽·통 (크롤러 아래)
+        else:
+            page.draw(camera)
+            if home_deco[0] is not None:
+                for deco in home_deco[0]:
+                    deco.draw(camera)                     # 홈: 블록 글자 로고 · 사이트 창 더미
+            draw_chew_spots()                             # 먹은 링크 껍데기 = 다음 문서로 가는 구멍 자리
+            draw_feed()                                   # 쇼츠: 재생 막대 · 넘어가기 경고
+            if arrive_hole[0] > 0:                        # 새 문서 맨 위의 도착 구멍이 메워지는 중
+                sx, sy = camera.to_screen(*page.spawn())
+                draw_hole(sx, sy, config.CHEW_HOLE_R * 1.6 * arrive_hole[0] / config.ARRIVE_HOLE_TIME, play_time, 7)
+        leak.draw(camera)                                 # 구멍에서 새어 나오는 0·1
+        draw_hazards()
         for enemy in page.enemies:
-            if hasattr(enemy, 'draw_warn'):
-                enemy.draw_warn(camera)               # 적의 경고(점선·화살표·떨어질 자리·빨간 눈)는 어둠 속에서도 보임
-    if paused[0]:
-        draw_pause()                                  # 멈춘 세상 위 어두운 막 + 칸 (크롤러는 그 위에)
-    body.draw(camera)                                 # (깔때기 주둥이 속으로 들어간 마디는 그리지 않음)
-    draw_hook()                                       # 피싱 낚싯줄 (메일)
-    if isinstance(body, TriBody) and not paused[0] and wiz is None and opening is None and body.dying is None:
-        draw_tri_aim()                                # △ 목적지 표시 (설치 마법사 중엔 몸이 분해되고 눈만 다니므로 없음)
-    if paused[0]:
-        pause_eye.draw(camera)                        # 머리에서 빠져나온 네모 눈
-    for x, y, age, kind, hit in ability_fx:          # 능력: SPIKE는 빨간 고리가 바깥으로, MAG는 보라 고리가 안으로
-        k = age / config.ABILITY_FX
-        color = config.ABILITY[kind][0]
-        r = config.SPIKE_R * k if kind == 'spike' else config.MAG_R * (1 - k)
-        draw_circle(x, y - camera.y, max(2, r), 2, color, (1 - k) * (1.0 if hit else 0.4))
-    if final_page:
-        grinder.draw_over(camera)                     # 깔때기 벽·주둥이가 크롤러 위 + 흘러내리는 데이터 + 눈알
-        grinder.draw_panel(play_time, final_time)
-    if installer is not None and not isinstance(page, CrawlPage):
-        installer.draw(camera)                        # NULL.EXE 설치 창 (게이지)
-    if purge is not None and not isinstance(page, CrawlPage) and purge.present():
-        purge.draw(camera)                            # 완전 백신 NULL.EXE (블랙홀)
-        head = body.segs[0]
-        near = math.hypot(purge.x - head.x, purge.y - head.y)
-        draw_noise(max(0.25, min(1.0, 1 - near / config.PURGE_NOISE_DIST)))   # 가까울수록 화면이 심하게 지글거림
-    for enemy in page.enemies:
-        if isinstance(enemy, CommentNest):
-            enemy.draw_stuck(camera)                  # 몸에 붙은 댓글 벌레는 크롤러 위에
-    ingest.draw(camera)                               # 날아가는 링크 글자 (몸 위에)
-    for x, y, text, age in messages:                  # 떠오르며 흐려지는 알림
-        k = age / config.SHORT_MSG_TIME
-        w = text_width(text, config.HUD_FONT, 'bold')
-        mx, my = x - w / 2, y + config.SHORT_MSG_RISE * k - camera.y
-        color = config.COLOR_ORANGE if text.startswith('먹은 링크') else config.COLOR_RED   # 안내는 주황, 경고는 빨강
-        draw_static_text(mx, my, text, config.HUD_FONT, color, 1 - k * k, 'bold')
-        if text.startswith('되돌림'):                  # 되돌림 알림 앞에 ↺ 아이콘
-            draw_revert_arrow(mx - 12, my + 9, 6, -age * 8, config.COLOR_RED)
+            enemy.draw(camera)
+        if cleared and clear_spot is not None and clear_timer > 0:
+            # 키워드를 먹은 순간: 키워드 자리에서 금색 원 두 겹이 퍼진다
+            x, y, w, h = clear_spot
+            k = 1 - clear_timer / config.CLEAR_DELAY
+            for r in (k, k * 0.6):
+                draw_circle(x + w / 2, y + h / 2 - camera.y, 6 + config.CLEAR_FX_R * r, 3, config.COLOR_GOLD, 1 - k)
+        if is_dark():
+            darkness.draw(camera, body, page)             # 암흑 모드: 발 주변만 보이고 나머지는 까맘 — 크롤러·일시정지 화면·HUD는 그 위 (가려지지 않게)
+            draw_trail()                                  # 보스 추격: 빨간 '격리 경로' 링크 (어둠 속에서도 깜빡임)
+            for enemy in page.enemies:
+                if hasattr(enemy, 'draw_warn'):
+                    enemy.draw_warn(camera)               # 적의 경고(점선·화살표·떨어질 자리·빨간 눈)는 어둠 속에서도 보임
+        if paused[0]:
+            draw_pause()                                  # 멈춘 세상 위 어두운 막 + 칸 (크롤러는 그 위에)
+        body.draw(camera)                                 # (깔때기 주둥이 속으로 들어간 마디는 그리지 않음)
+        draw_hook()                                       # 피싱 낚싯줄 (메일)
+        if isinstance(body, TriBody) and not paused[0] and wiz is None and opening is None and body.dying is None:
+            draw_tri_aim()                                # △ 목적지 표시 (설치 마법사 중엔 몸이 분해되고 눈만 다니므로 없음)
+        if paused[0]:
+            pause_eye.draw(camera)                        # 머리에서 빠져나온 네모 눈
+        for x, y, age, kind, hit in ability_fx:          # 능력: SPIKE는 빨간 고리가 바깥으로, MAG는 보라 고리가 안으로
+            k = age / config.ABILITY_FX
+            color = config.ABILITY[kind][0]
+            r = config.SPIKE_R * k if kind == 'spike' else config.MAG_R * (1 - k)
+            draw_circle(x, y - camera.y, max(2, r), 2, color, (1 - k) * (1.0 if hit else 0.4))
+        if final_page:
+            grinder.draw_over(camera)                     # 깔때기 벽·주둥이가 크롤러 위 + 흘러내리는 데이터 + 눈알
+            grinder.draw_panel(play_time, final_time)
+        if installer is not None and not isinstance(page, CrawlPage):
+            installer.draw(camera)                        # NULL.EXE 설치 창 (게이지)
+        if purge is not None and not isinstance(page, CrawlPage) and purge.present():
+            purge.draw(camera)                            # 완전 백신 NULL.EXE (블랙홀)
+            head = body.segs[0]
+            near = math.hypot(purge.x - head.x, purge.y - head.y)
+            draw_noise(max(0.25, min(1.0, 1 - near / config.PURGE_NOISE_DIST)))   # 가까울수록 화면이 심하게 지글거림
+        for enemy in page.enemies:
+            if isinstance(enemy, CommentNest):
+                enemy.draw_stuck(camera)                  # 몸에 붙은 댓글 벌레는 크롤러 위에
+        ingest.draw(camera)                               # 날아가는 링크 글자 (몸 위에)
+        for x, y, text, age in messages:                  # 떠오르며 흐려지는 알림
+            k = age / config.SHORT_MSG_TIME
+            w = text_width(text, config.HUD_FONT, 'bold')
+            mx, my = x - w / 2, y + config.SHORT_MSG_RISE * k - camera.y
+            color = config.COLOR_ORANGE if text.startswith('먹은 링크') else config.COLOR_RED   # 안내는 주황, 경고는 빨강
+            draw_static_text(mx, my, text, config.HUD_FONT, color, 1 - k * k, 'bold')
+            if text.startswith('되돌림'):                  # 되돌림 알림 앞에 ↺ 아이콘
+                draw_revert_arrow(mx - 12, my + 9, 6, -age * 8, config.COLOR_RED)
     if zoom > 1:
-        fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, (60, 0, 0), config.DEATH_TINT * tint)   # 붉게 어두워짐
-        if frozen[0]:
-            fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, config.COLOR_WHITE, config.DIE_FREEZE_WHITE)   # 응답 없음: 하얗게 굳음
+        if not still:
+            fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, (60, 0, 0), config.DEATH_TINT * tint)   # 붉게 어두워짐
+            if frozen[0]:
+                fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, config.COLOR_WHITE, config.DIE_FREEZE_WHITE)   # 응답 없음: 하얗게 굳음
         head = body.segs[0]
         hx, hy = camera.to_screen(head.x, head.y)
-        death_spot = end_zoom(hx, hy + body.seg_h(0) * config.VIEW_TILT, zoom, tear_amount())   # 머리 중심 확대 (+티어링)
+        death_spot = end_zoom(hx, hy + body.seg_h(0) * config.VIEW_TILT, zoom, tear_amount(), frozen[0])   # 머리 중심 확대 (+티어링)
+        still_ready[0] = frozen[0]                    # 멈춘 화면을 한 번 그렸으면 다음부터 다시 씀
     elif boss is not None:
         fx, fy, scale, ox, oy = boss.cam_view()            # 보스 카메라: 코어와 크롤러 사이를 따라가며 살짝 확대 + 흔들림
         end_view(fx, fy - camera.y, scale, ox, oy, boss.draw_backdrop)
@@ -2050,13 +2265,22 @@ def draw():
     draw_goal_reveal()
     draw_abilities()
     draw_status_url()                                 # 메일: 왼쪽 아래 링크 주소 (피싱 알아보기)
+    if save.dev_used[0] and not save.dev_unlock[0]:
+        draw_static_text(config.SCREEN_W - 380, config.SCREEN_H - config.HUD_BAR_H + 10, '[DEV] 기록 안 함', 12, config.COLOR_RED, 1.0, 'bold')
     if save.dev_unlock[0]:
         draw_static_text(config.SCREEN_W - 380, config.SCREEN_H - config.HUD_BAR_H + 10, '[DEV] ALL UNLOCKED', 12, config.COLOR_RED, 1.0, 'bold')
 
     debug_view.draw(camera, body, (mouse_x, mouse_y), (target_x, target_y), page,
                     'goal %s/%s (%d hops)  data %d  queue %s  back %s' % (goal['page'], goal['keyword'], goal['hops'], data_count,
                                                                            ', '.join(frontier) or '-', ', '.join(history) or '-'))   # F1
-    draw_cursor()
+    if dev_menu.is_open():
+        dev_menu.draw(dev_ctx())                      # 디버그 메뉴 (F3 · CRAWL.EXE 길게 누르기)
+    if touch.on[0]:
+        touch.draw(crawler_kind, not eye_picking(), eye_picking(), can_pause())   # 웹 터치: 조이스틱·버튼·[II]
+        if crawler_kind == 'tri':
+            draw_cursor()                             # △는 조준점이 곧 커서
+    else:
+        draw_cursor()
 
 
 def draw_tri_aim():

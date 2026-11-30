@@ -15,6 +15,7 @@ DEFAULT = {
 }
 data = dict(DEFAULT)
 dev_unlock = [False]              # F12 임시 전체 해금 (저장 안 함)
+dev_used = [False]                # 디버그 메뉴(F3)를 한 번이라도 씀 — 이번 실행 동안 기록·해금 저장 안 함
 
 
 def load():
@@ -74,7 +75,7 @@ def set_kind(kind):
 
 def clear_site(site_id):
     # 사이트 하나를 넘김 (탈출): 그 사이트가 조건인 크롤러를 해금 → 새로 해금된 크롤러들. F12 임시 해금 중엔 저장 안 함
-    if dev_unlock[0]:
+    if dev_unlock[0] or dev_used[0]:
         return []
     new = [k for k, rule in config.UNLOCK.items() if rule[0] == 'site' and rule[1] == site_id and k not in data['unlocked']]
     if new:

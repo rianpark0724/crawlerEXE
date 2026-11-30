@@ -9,7 +9,8 @@ import re
 from collections import deque
 
 import config
-from ui.draw import draw_line, draw_rect, draw_circle, fill_rect, draw_static_text, get_image, text_width, fill_rect_rotated
+from ui.draw import (draw_line, draw_rect, draw_circle, fill_rect, draw_static_text, get_image, text_width, fill_rect_rotated,
+                     new_canvas, render_into, copy_texture)
 from world.wiki_layout import WikiLayout
 from world.news_layout import NewsLayout
 from world.shop_layout import ShopLayout
@@ -234,13 +235,42 @@ class Page:
         # 시작 위치: 문서 맨 위 가운데
         return config.SCREEN_W / 2, self.height - config.SPAWN_FROM_TOP
 
+    DYNAMIC = ('link', 'bait', 'goal')            # 매 프레임 모양이 바뀌는 것 (먹은 링크 색 · 낚시 지직 · 목표 반짝임)
+
     def draw(self, camera):
         bottom, top = camera.y, camera.y + config.SCREEN_H   # 화면에 보이는 월드 y 범위
+        if hasattr(camera, 'lo'):                    # 보스 구멍: 구멍에 보이는 높이만
+            bottom, top = camera.lo, camera.hi
         a = self.style.ALPHA
-        for item in self.items:
-            kind, lo, hi = item[0], item[1], item[2]
-            if hi < bottom or lo > top:            # 화면 밖은 그리지 않는다
+        if getattr(config, 'WEB', False) and self.height <= config.SCREEN_H + 1 and not hasattr(camera, 'lo'):
+            # 웹: 한 화면짜리 페이지(보스 아레나·홈)는 안 바뀌는 글·선·채움을 한 장에 그려 두고 다시 씀
+            # (아레나 바닥 회로 선만 매 프레임 수백 번 그리던 것) — 바뀌는 링크·목표만 그 위에
+            key = int(camera.y)
+            if getattr(self, 'static_key', None) != key:
+                if getattr(self, 'static_tex', None) is None:
+                    self.static_tex = new_canvas()
+
+                def paint():
+                    fill_rect(0, 0, config.SCREEN_W, config.SCREEN_H, self.style.BG)
+                    for it in self.items:
+                        if it[0] not in self.DYNAMIC and not (it[2] < bottom or it[1] > top):
+                            self.draw_item(it, camera, a)
+                render_into(self.static_tex, paint)
+                self.static_key = key
+            copy_texture(self.static_tex, 0, 0, config.SCREEN_W, config.SCREEN_H, 0, 0, config.SCREEN_W, config.SCREEN_H)
+            items = [it for it in self.items if it[0] in self.DYNAMIC]
+        else:
+            items = self.items
+        for item in items:
+            if item[2] < bottom or item[1] > top:            # 화면 밖은 그리지 않는다
                 continue
+            self.draw_item(item, camera, a)
+        self.draw_over(camera, bottom, top)
+
+    def draw_item(self, item, camera, a):
+        # 그리기 목록의 한 줄 (글 · 선 · 사각 · 채움 · 그림 · 링크 · 낚시 · 목표)
+        if True:
+            kind = item[0]
             if kind == 'text':
                 x, y, text, size, font, color = item[3:]
                 sx, sy = camera.to_screen(x, y)
@@ -280,6 +310,9 @@ class Page:
                 glow = 0.75 + 0.25 * math.sin(self.time * config.GOAL_PULSE)
                 draw_static_text(x, y - camera.y, text, size, config.COLOR_GOLD, glow, 'bold')
                 draw_line(x, y - camera.y - 2, x + text_width(text, size, 'bold'), y - camera.y - 2, 2, config.COLOR_GOLD, glow)
+
+    def draw_over(self, camera, bottom, top):
+        # 페이지 글 위에 그리는 것: 삭제 띠 · 다리 파츠 · 낚시 턱 · 먹은 자리 이펙트
         if self.deleted:
             self.draw_deleted(camera)
         for part in self.parts:                    # 다리 파츠 (페이지 글 위, 크롤러 아래)

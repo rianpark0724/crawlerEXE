@@ -268,12 +268,16 @@ def draw_disc(tex, sx, sy, dx, dy, r, strip=3):
         y += strip
 
 
-def copy_texture(tex, sx, sy, sw, sh, x, y, w, h, alpha=1.0):
-    # 텍스처의 일부(sx, sy, sw, sh — SDL 좌표: 왼쪽 위가 원점)를 화면 (x, y, w, h — pico2d 좌표: 왼쪽 아래)에 늘려 그림
+def copy_texture(tex, sx, sy, sw, sh, x, y, w, h, alpha=1.0, dim=0.0):
+    # 텍스처의 일부(sx, sy, sw, sh — SDL 좌표: 왼쪽 위가 원점)를 화면 (x, y, w, h — pico2d 좌표: 왼쪽 아래)에 늘려 그림.
+    # dim(0~1): 그만큼 어둡게 (색을 곱함)
+    k = int(255 * (1 - dim))
+    SDL_SetTextureColorMod(tex, k, k, k)
     SDL_SetTextureAlphaMod(tex, int(255 * max(0.0, min(1.0, alpha))))
     SDL_RenderCopy(p2d.renderer, tex, SDL_Rect(int(sx), int(sy), int(sw), int(sh)),
                    SDL_Rect(int(x), int(config.SCREEN_H - (y + h)), int(w), int(h)))
     SDL_SetTextureAlphaMod(tex, 255)
+    SDL_SetTextureColorMod(tex, 255, 255, 255)
 
 
 def blend_add(on):
@@ -311,7 +315,7 @@ def end_view(cx, cy, scale, ox=0.0, oy=0.0, backdrop=None):
     SDL_RenderCopy(p2d.renderer, zoom_target, SDL_Rect(*[int(v) for v in src]), SDL_Rect(*[int(v) for v in dst]))
 
 
-def end_zoom(cx, cy, scale, tear=0.0):
+def end_zoom(cx, cy, scale, tear=0.0, keep=False):
     # 화면으로 돌아와, 텍스처의 (cx, cy)(pico2d 화면 좌표) 주변을 scale배로 늘려 그린다.
     # 잘라낸 영역이 화면 밖으로 나가지 않게 가장자리에서 멈춘다. 돌려주는 값: (cx, cy)가 화면에서 보이는 위치
     # tear(0~1) > 0: 화면이 가로 띠로 찢어져 좌우로 어긋남 (일부 띠는 빨강·하늘색으로 물듦)
