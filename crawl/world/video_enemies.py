@@ -5,7 +5,7 @@ import random
 
 import config
 import sound
-from ui.draw import fill_rect, draw_rect, draw_line, draw_circle, fill_circle, draw_static_text, text_width, get_image
+from ui.draw import draw_icon, fill_rect, draw_rect, draw_line, draw_circle, fill_circle, draw_static_text, text_width, get_image
 
 YELLOW = (255, 204, 0)       # 광고 구간 표시 (유튜브 광고 노란 막대)
 
@@ -394,7 +394,11 @@ class Heart:
 
 
 def draw_heart(x, y, size, color, alpha):
-    # 하트: 위쪽 원 두 개 + 아래로 뾰족한 역삼각형 (가로줄을 쌓아 채움)
+    # 하트: 그림 한 장(icons/heart_fill.png)으로 한 번에 — 도형 여러 개를 겹쳐 그리면 반투명일 때 겹친 곳만 진해짐.
+    # 그림이 없으면 위쪽 원 두 개 + 아래로 뾰족한 역삼각형 (가로줄을 쌓아 채움)
+    side = size * 2.2
+    if draw_icon('icons/heart_fill.png', x - side / 2, y - size * 0.1 - side / 2, side, side, color, alpha):
+        return
     fill_circle(x - size * 0.5, y + size * 0.25, size * 0.55, color, alpha)
     fill_circle(x + size * 0.5, y + size * 0.25, size * 0.55, color, alpha)
     rows = max(4, int(size / 2))

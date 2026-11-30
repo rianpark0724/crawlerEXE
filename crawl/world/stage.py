@@ -9,7 +9,7 @@ import re
 from collections import deque
 
 import config
-from ui.draw import (fill_round_rect, round_corners, draw_line, draw_rect, draw_circle, fill_rect, draw_static_text, get_image, text_width, fill_rect_rotated,
+from ui.draw import (fill_round_rect, round_corners, draw_icon, draw_line, draw_rect, draw_circle, fill_rect, draw_static_text, get_image, text_width, fill_rect_rotated,
                      new_canvas, render_into, copy_texture)
 from world.wiki_layout import WikiLayout
 from world.news_layout import NewsLayout
@@ -338,6 +338,11 @@ class Page:
             elif kind == 'corners':
                 x, y, w, h, r, color = item[3:]
                 round_corners(x, y - camera.y, w, h, r, color)
+            elif kind == 'icon':
+                x, y, size, name, color, fallback = item[3:]
+                if not draw_icon(name, x, y - camera.y, size, size, color, fade):
+                    for it in fallback:                      # 아이콘 그림이 아직 없음: 도형으로
+                        self.draw_item(it, camera, a, fade)
             elif kind == 'image':
                 x, y, w, h, name = item[3:]
                 self.draw_image(x, y - camera.y, w, h, name, a)

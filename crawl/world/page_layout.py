@@ -142,6 +142,13 @@ class PageLayout:
         # 바로 앞에 그린 사각형(사진 등)의 네 모서리를 바탕색 bg로 덮어 둥글게 (바탕이 한 가지 색일 때)
         self.items.append(('corners', y, y + h, x, y, w, h, r, bg))
 
+    def icon(self, name, x, y, size, color, start):
+        # 아이콘 (S20, assets/images/icons/<name>.png — 흰 그림, 색은 그릴 때 입힘). start부터 지금까지 그린 도형은
+        # 그림이 아직 없을 때 대신 보일 모양 — 그림 파일을 넣으면 그 도형 대신 그림이 나옴 (docs/IMAGE_PROMPTS_ICONS.md)
+        fallback = self.items[start:]
+        del self.items[start:]
+        self.items.append(('icon', y, y + size, x, y, size, 'icons/%s.png' % name, color, fallback))
+
     def hover(self, kind, x, y, w, h, start, overlay=None):
         # 크롤러 머리가 올라가면 반응하는 곳 (S20, 실제 웹의 마우스 호버처럼) — Page.draw_hovers가 그림
         #   kind 'card'   주변이 옅게 밝아지는 카드: start부터 지금까지 그린 것들을 그 위에 다시 그림

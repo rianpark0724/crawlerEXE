@@ -92,8 +92,10 @@ class VideoLayout(PageLayout):
     def header(self, top):
         # ≡ · 로고 · 가운데 알약 모양 검색창(오른쪽 돋보기 단추와 이어짐) · 둥근 마이크 · 만들기 · 알림 · 둥근 프로필
         mid = top - self.HEADER_H / 2
+        s = len(self.items)
         for k in range(3):
             self.line(24, mid - 6 + k * 6, 42, mid - 6 + k * 6, 2, FG)
+        self.icon('menu', 21, mid - 12, 24, FG, s)
         self.logo(64, mid)
         sw, bw = 540, 64
         sx = (config.SCREEN_W - sw) / 2 + 10
@@ -103,17 +105,26 @@ class VideoLayout(PageLayout):
         self.round(sx + sw, mid - 17, bw - 1, 34, 17, SURFACE)          # 돋보기 단추: 오른쪽만 둥글게
         self.fill(sx + sw, mid - 17, 18, 34, SURFACE)
         self.text_mid(sx + 18, mid, '검색', 15, 'ui', SUB)
+        s = len(self.items)
         self.round(sx + sw + 22, mid - 4, 13, 13, 6.5, FG)                 # 돋보기: 동그라미 + 손잡이
         self.round(sx + sw + 24, mid - 2, 9, 9, 4.5, SURFACE)
         self.line(sx + sw + 33, mid - 4, sx + sw + 40, mid - 11, 2, FG)
+        self.icon('search', sx + sw + 20, mid - 12, 24, FG, s)
         self.circle(sx + sw + bw + 14, mid - 18, 36, SURFACE)              # 마이크 단추
+        s = len(self.items)
         self.round(sx + sw + bw + 28, mid - 4, 8, 13, 4, FG)
         self.line(sx + sw + bw + 32, mid - 6, sx + sw + bw + 32, mid - 10, 2, FG)
+        self.icon('mic', sx + sw + bw + 20, mid - 12, 24, FG, s)
         rx = config.SCREEN_W - 180
         self.round(rx, mid - 18, 86, 36, 18, SURFACE)                      # + 만들기
-        self.text_mid(rx + 16, mid, '+ 만들기', 13, 'bold', FG)
+        s = len(self.items)
+        self.text_mid(rx + 12, mid, '+', 15, 'bold', FG)
+        self.icon('create', rx + 10, mid - 10, 20, FG, s)
+        self.text_mid(rx + 36, mid, '만들기', 13, 'bold', FG)
+        s = len(self.items)
         self.round(rx + 104, mid - 7, 16, 15, 6, FG)                      # 알림 종
         self.fill(rx + 102, mid - 8, 20, 2, FG)
+        self.icon('bell', rx + 100, mid - 12, 24, FG, s)
         self.circle(rx + 140, mid - 15, 30, (120, 80, 200))                # 프로필
         self.text_mid(rx + 149, mid, 'W', 14, 'bold', ON_DARK)
         return top - self.HEADER_H
@@ -146,34 +157,50 @@ class VideoLayout(PageLayout):
         self.round(x + 12, by, played, 4, 2, RED)
         self.circle(x + 12 + played - 7, by - 5, 14, RED)
         cy = bottom + 22
+        s = len(self.items)
         self.fill(x + 18, cy - 8, 4, 16, ON_DARK)                          # ⏸
         self.fill(x + 26, cy - 8, 4, 16, ON_DARK)
+        self.icon('pause', x + 12, cy - 12, 24, ON_DARK, s)
+        s = len(self.items)
         self.fill(x + 48, cy - 7, 2, 14, ON_DARK)                          # ⏮
         for k in range(8):
             self.line(x + 58 - k, cy - 7 * (1 - k / 8), x + 58 - k, cy + 7 * (1 - k / 8), 1, ON_DARK)
+        self.icon('prev', x + 50, cy - 12, 24, ON_DARK, s)
+        s = len(self.items)
         self.play_icon(x + 70, cy, 7, ON_DARK)                             # ⏭
         self.fill(x + 79, cy - 7, 2, 14, ON_DARK)
+        self.icon('next', x + 82, cy - 12, 24, ON_DARK, s)
+        s = len(self.items)
         self.fill(x + 96, cy - 4, 5, 8, ON_DARK)                           # 🔈
         for k in range(6):
             self.line(x + 101 + k, cy - 4 - k, x + 101 + k, cy + 4 + k, 1, ON_DARK)
+        self.icon('volume', x + 118, cy - 12, 24, ON_DARK, s)
         total = doc['duration']
-        tw = self.text_mid(x + 124, cy, '%s / %s' % (played_time(total, doc['played']), total), 13, 'ui', ON_DARK)
+        tw = self.text_mid(x + 154, cy, '%s / %s' % (played_time(total, doc['played']), total), 13, 'ui', ON_DARK)
         if doc.get('chapter'):
-            self.text_mid(x + 124 + tw + 18, cy, doc['chapter'] + '  ›', 13, 'bold', ON_DARK)
+            self.text_mid(x + 154 + tw + 18, cy, doc['chapter'] + '  ›', 13, 'bold', ON_DARK)
         rx = x + PLAYER_W - 34                                             # 오른쪽: 전체 화면 · 극장 · 설정 · 자막
+        s = len(self.items)
         for k, (dx, dy) in enumerate(((0, 0), (16, 0), (0, 12), (16, 12))):   # 전체 화면 ⛶: 모서리 넷
             ex, ey = rx + dx, cy - 6 + dy
             self.line(ex, ey, ex + (4 if dx == 0 else -4), ey, 2, ON_DARK)
             self.line(ex, ey, ex, ey + (4 if dy == 0 else -4), 2, ON_DARK)
+        self.icon('fullscreen', rx - 4, cy - 12, 24, ON_DARK, s)
         rx -= 40
+        s = len(self.items)
         self.rect(rx, cy - 7, 22, 14, ON_DARK)                             # 극장 모드
+        self.icon('theater', rx - 1, cy - 12, 24, ON_DARK, s)
         rx -= 38
+        s = len(self.items)
         self.circle(rx, cy - 9, 18, ON_DARK)                               # 설정 (톱니 대신 고리)
         self.circle(rx + 5, cy - 4, 8, PLAYER)
-        self.round(rx + 12, cy + 2, 12, 8, 3, RED)                         # HD 딱지
+        self.icon('settings', rx - 3, cy - 12, 24, ON_DARK, s)
+        self.round(rx + 15, cy + 5, 10, 7, 2, RED)                          # HD 딱지 (톱니 오른쪽 위)
         rx -= 40
+        s = len(self.items)
         self.round(rx, cy - 8, 24, 16, 3, ON_DARK)                         # 자막 CC
         self.text_mid(rx + 4, cy, 'CC', 9, 'bold', PLAYER)
+        self.icon('cc', rx, cy - 12, 24, ON_DARK, s)
         overlay = self.items[start:]
         del self.items[start:]
         self.hover('player', x, bottom, PLAYER_W, PLAYER_H, len(self.items), overlay)
@@ -190,19 +217,28 @@ class VideoLayout(PageLayout):
         self.round(bx, mid - 18, 66, 36, 18, BTN_BG)
         self.sub_spot = (bx + 33, mid)
         self.text_mid(bx + 18, mid, '구독', 14, 'bold', BTN_FG)
-        rx = x + PLAYER_W
-        for label in ['···', '저장', '공유']:
-            w = text_width(label, 14) + (20 if label == '···' else 32)
+        rx = x + PLAYER_W - 36                                # ··· 더보기 (둥근 단추)
+        self.circle(rx, mid - 18, 36, SURFACE)
+        s = len(self.items)
+        self.text_mid(rx + 8, mid, '···', 14, 'bold', FG)
+        self.icon('more_horiz', rx + 8, mid - 10, 20, FG, s)
+        for label, name in [('저장', 'save'), ('공유', 'share')]:   # [아이콘 글] 알약
+            w = text_width(label, 14) + 54
             rx -= w + 8
             self.round(rx, mid - 18, w, 36, 18, SURFACE)
-            self.text_mid(rx + (10 if label == '···' else 16), mid, label, 14, 'bold', FG)
-        like = '좋아요 ' + doc['likes']
-        w = text_width(like, 14) + 32 + 60
+            self.icon(name, rx + 14, mid - 10, 20, FG, len(self.items))
+            self.text_mid(rx + 40, mid, label, 14, 'bold', FG)
+        w = text_width(doc['likes'], 14) + 44 + 52                # [좋아요 수 | 싫어요] 하나로 이어진 알약
         rx -= w + 8
         self.round(rx, mid - 18, w, 36, 18, SURFACE)
-        self.text_mid(rx + 16, mid, like, 14, 'bold', FG)
-        self.line(rx + w - 60, mid - 12, rx + w - 60, mid + 12, 1, LINE)
-        self.text_mid(rx + w - 46, mid, '비추천', 12, 'ui', FG)
+        s = len(self.items)
+        self.text_mid(rx + 14, mid, '▲', 13, 'bold', FG)
+        self.icon('like', rx + 12, mid - 10, 20, FG, s)
+        self.text_mid(rx + 38, mid, doc['likes'], 14, 'bold', FG)
+        self.line(rx + w - 50, mid - 12, rx + w - 50, mid + 12, 1, LINE)
+        s = len(self.items)
+        self.text_mid(rx + w - 32, mid, '▼', 13, 'bold', FG)
+        self.icon('dislike', rx + w - 35, mid - 10, 20, FG, s)
         return y - 52
 
     def description(self, doc, x, y):
@@ -221,7 +257,8 @@ class VideoLayout(PageLayout):
         # '댓글 N개 · 정렬 기준' → 댓글 입력 줄 → 댓글 (둥근 프로필 · @이름 · 시각 / 글 / 좋아요 · 답글)
         n = len(doc['comments'])
         w = self.text_mid(x, y - 12, '댓글 %s개' % '{:,}'.format(n * 37 + 3), 18, 'bold', FG)
-        self.text_mid(x + w + 30, y - 12, '정렬 기준', 14, 'bold', FG)
+        self.icon('sort', x + w + 30, y - 22, 20, FG, len(self.items))
+        self.text_mid(x + w + 56, y - 12, '정렬 기준', 14, 'bold', FG)
         y -= 44
         self.circle(x, y - 36, 36, (120, 80, 200))
         self.text_mid(x + 52, y - 14, '댓글 추가...', 14, 'ui', SUB)
@@ -281,6 +318,7 @@ class VideoLayout(PageLayout):
         mark = len(self.items)
         for k in range(3):
             self.circle(x + w - 8, bottom + h - 8 - k * 6, 4, FG)
+        self.icon('more_vert', x + w - 16, bottom + h - 24, 20, FG, mark)
         overlay = self.items[mark:]
         del self.items[mark:]
         self.hover('card', x, bottom, w, h, start, overlay)
@@ -288,8 +326,10 @@ class VideoLayout(PageLayout):
     def shorts_shelf(self, shorts, x, y, w):
         # 'Shorts' 머리 + 둥근 세로(9:16) 썸네일 두 칸씩 + 제목 · 조회수 — 제목을 밟으면 쇼츠 화면으로
         y -= 6
+        s = len(self.items)
         self.round(x, y - 22, 18, 22, 5, RED)
         self.play_icon(x + 6, y - 11, 5, ON_DARK)
+        self.icon('shorts', x - 2, y - 23, 24, RED, s)
         self.text_mid(x + 26, y - 11, 'Shorts', 18, 'bold', FG)
         y -= 38
         cols, gap = 2, 10
@@ -350,12 +390,15 @@ class VideoLayout(PageLayout):
             self.paragraph(card['full'], cx, cy - 4, cw, 13, ON_DARK, 19)
         bx = x + w + 18                                       # 오른쪽 단추 줄: 좋아요 · 싫어요 · 댓글 · 공유 · 리믹스
         by = y + 8
-        for label, count in reversed([('좋아요', card.get('likes', '1.2만')), ('댓글', card.get('comments', '320')),
-                                      ('공유', '공유'), ('리믹스', '리믹스')]):
+        for label, name, count in reversed([('좋아요', 'like', card.get('likes', '1.2만')), ('싫어요', 'dislike', '싫어요'),
+                                            ('댓글', 'comment', card.get('comments', '320')),
+                                            ('공유', 'share', '공유'), ('리믹스', 'remix', '리믹스')]):
             self.circle(bx, by + 20, 46, SURFACE)
+            s = len(self.items)
             self.text_mid(bx + (46 - text_width(label[:1], 14, 'bold')) / 2, by + 43, label[:1], 14, 'bold', FG)
+            self.icon(name, bx + 11, by + 31, 24, FG, s)
             self.text_mid(bx + (46 - text_width(count, 11)) / 2, by + 8, count, 11, 'ui', FG)
-            by += 76
+            by += 70
         ax = config.SCREEN_W - 80                             # 이전·다음 화살표 (꾸밈)
         mid = y + h / 2
         for k, d in enumerate((1, -1)):

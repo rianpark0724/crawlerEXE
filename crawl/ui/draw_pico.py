@@ -89,6 +89,18 @@ def fill_disc(x, y, r, color, alpha=1.0):
     draw_round(disc_tex, x, y, r, color, alpha)
 
 
+def draw_icon(name, x, y, w, h, color, alpha=1.0):
+    # 아이콘 (S20): 흰 그림에 색을 입혀 그림 (모드마다 글색으로). 그림이 없으면 False — 그린 쪽이 대신 도형으로
+    image = get_image(name)
+    if image is None:
+        return False
+    SDL_SetTextureColorMod(image.texture, *color)
+    image.opacify(alpha)
+    image.draw_to_origin(x, y, w, h)
+    SDL_SetTextureColorMod(image.texture, 255, 255, 255)
+    return True
+
+
 def quarters(tex, x, y, w, h, r, color, alpha):
     # 둥근 텍스처를 4분의 1씩 잘라 사각형(x, y 왼쪽 아래, w×h)의 네 모서리에 r×r로 붙임
     SDL_SetTextureColorMod(tex, *color)

@@ -551,6 +551,32 @@ class WebImage:
 images = {}
 
 
+icon_cache = {}          # (이름, 크기, 색) → 색을 입힌 아이콘
+
+
+def draw_icon(name, x, y, w, h, color, alpha=1.0):
+    # 아이콘 (S20): 흰 그림에 색을 입혀 그림 (모드마다 글색으로). 그림이 없으면 False — 그린 쪽이 대신 도형으로
+    image = get_image(name)
+    if image is None:
+        return False
+    r = rect_of(x, y, w, h)
+    key = (name, r.size, tuple(color))
+    surf = icon_cache.get(key)
+    if surf is None:
+        if len(icon_cache) > 300:
+            icon_cache.clear()
+        surf = pygame.transform.smoothscale(image.surf, r.size)
+        surf.fill((color[0], color[1], color[2], 255), special_flags=pygame.BLEND_RGBA_MULT)
+        icon_cache[key] = surf
+    if alpha < 0.995:
+        surf.set_alpha(int(255 * max(0.0, alpha)))
+        cur.blit(surf, r)
+        surf.set_alpha(255)
+    else:
+        cur.blit(surf, r)
+    return True
+
+
 def get_image(name):
     if name not in images:
         path = os.path.join(config.IMAGE_DIR, name)
