@@ -6,8 +6,9 @@
 #   3. change_mode / push_mode 에 인자를 넘기면 mode.init(인자)로 전달
 #   4. 화면 지우기·표시는 프레임워크가 한 번만 → 모드의 draw()는 그리기만
 #   5. time.perf_counter() 사용, 에러가 나도 모드 정리
+import asyncio
 import time
-from pico2d import clear_canvas, update_canvas
+from ui.screen import clear_canvas, update_canvas   # 데스크톱(pico2d)·웹 공통
 
 import config
 
@@ -63,35 +64,61 @@ def apply_pending():
                 quit()   # 남은 모드가 없으면 종료
 
 
-def run(start_mode, *args):
-    global running, frame_time, fps
+clock = {'now': 0.0, 'frames': 0, 'start': 0.0}   # 프레임 시간·FPS 측정용
+
+
+def start(start_mode, *args):
+    global running
     running = True
     stack.append(start_mode)
     start_mode.init(*args)
+    clock['now'] = clock['start'] = time.perf_counter()
 
-    current_time = time.perf_counter()
-    fps_frames, fps_start = 0, current_time   # FPS 측정용: 센 프레임 수, 측정 시작 시각
+
+def frame():
+    # 한 프레임: 입력 → 갱신 → 그리기 → 전환 적용 → 시간 재기
+    global frame_time, fps
+    mode = stack[-1]
+    mode.handle_events()
+    if len(pending) == 0:      # 이벤트 처리 중 전환이 예약됐으면 이번 프레임 update 생략
+        mode.update()
+    clear_canvas()
+    mode.draw()
+    update_canvas()
+    apply_pending()
+
+    now = time.perf_counter()
+    frame_time = min(now - clock['now'], config.MAX_FRAME_TIME)  # 이번 프레임 소요 시간 (상한 적용)
+    clock['now'] = now
+
+    clock['frames'] += 1
+    if now - clock['start'] >= config.FPS_INTERVAL:
+        fps = clock['frames'] / (now - clock['start'])   # 실제 시간 기준 (frame_time 상한과 무관)
+        clock['frames'], clock['start'] = 0, now
+
+
+def finish_all():
+    # 정상 종료든 에러든 남은 모드 모두 정리
+    while len(stack) > 0:
+        stack[-1].finish()
+        stack.pop()
+
+
+def run(start_mode, *args):
+    start(start_mode, *args)
     try:
         while running:
-            mode = stack[-1]
-            mode.handle_events()
-            if len(pending) == 0:      # 이벤트 처리 중 전환이 예약됐으면 이번 프레임 update 생략
-                mode.update()
-            clear_canvas()
-            mode.draw()
-            update_canvas()
-            apply_pending()
-
-            now = time.perf_counter()
-            frame_time = min(now - current_time, config.MAX_FRAME_TIME)  # 이번 프레임 소요 시간 (상한 적용)
-            current_time = now
-
-            fps_frames += 1
-            if now - fps_start >= config.FPS_INTERVAL:
-                fps = fps_frames / (now - fps_start)   # 실제 시간 기준 (frame_time 상한과 무관)
-                fps_frames, fps_start = 0, now
+            frame()
     finally:
-        # 정상 종료든 에러든 남은 모드 모두 정리
-        while len(stack) > 0:
-            stack[-1].finish()
-            stack.pop()
+        finish_all()
+
+
+async def run_async(start_mode, *args):
+    # 웹(pygbag): 같은 루프를 비동기로 — 매 프레임 브라우저에 차례를 넘겨야 화면이 그려지고 입력이 들어온다
+    start(start_mode, *args)
+    try:
+        while running:
+            frame()
+            await asyncio.sleep(0)
+    finally:
+        finish_all()

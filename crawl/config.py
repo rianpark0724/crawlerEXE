@@ -855,3 +855,8 @@ FROZEN = getattr(sys, 'frozen', False)                    # exe로 빌드해 실
 SAVE_PATH = os.path.join(BASE_DIR, 'data', 'save.json')  # 저장 (최고 점수·해금·마지막 크롤러) — git 제외
 if FROZEN:
     SAVE_PATH = os.path.join(os.path.dirname(sys.executable), 'save.json')   # exe: 실행 파일 옆에 (그림·소리는 exe 안쪽 폴더에서 읽음)
+
+# ── 웹(브라우저, web 브랜치) 버전에서만 바꾸는 값 — 폰에서도 돌게 가볍게 ──
+WEB = sys.platform == 'emscripten' or bool(os.environ.get('CRAWL_WEB'))
+if WEB:
+    DARK_CELL = 16        # 암흑 모드 칸을 크게 (계산 4배 줄임)
