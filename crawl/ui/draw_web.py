@@ -551,6 +551,33 @@ class WebImage:
 images = {}
 
 
+part_cache = {}          # (이름, 자른 곳, 크기) → 잘라 늘린 그림 (확대 창은 매 프레임 바뀌어 몇 장만)
+
+
+def draw_image_part(name, u, v, us, vs, x, y, w, h, alpha=1.0):
+    # 그림의 일부(왼쪽 위에서 비율 u, v부터 폭 us, 높이 vs — 0~1)를 화면 (x, y, w, h)에 늘려 그림 (S20 상품 사진 확대).
+    # 그림이 없으면 False
+    image = get_image(name)
+    if image is None:
+        return False
+    r = rect_of(x, y, w, h)
+    src = pygame.Rect(int(image.w * u), int(image.h * v), max(1, int(image.w * us)), max(1, int(image.h * vs)))
+    src = src.clip(image.surf.get_rect())
+    key = (name, src.x, src.y, src.w, src.h, r.size)
+    surf = part_cache.get(key)
+    if surf is None:
+        if len(part_cache) > 24:
+            part_cache.clear()
+        surf = part_cache[key] = pygame.transform.scale(image.surf.subsurface(src), r.size)
+    if alpha < 0.995:
+        surf.set_alpha(int(255 * max(0.0, alpha)))
+        cur.blit(surf, r)
+        surf.set_alpha(255)
+    else:
+        cur.blit(surf, r)
+    return True
+
+
 icon_cache = {}          # (이름, 크기, 색) → 색을 입힌 아이콘
 
 

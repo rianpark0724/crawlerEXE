@@ -134,6 +134,10 @@ class PageLayout:
     def image(self, x, y, w, h, name):
         self.items.append(('image', y, y + h, x, y, w, h, name))
 
+    def crop(self, x, y, w, h, name, u, v, s):
+        # 그림의 일부만 (왼쪽 위에서 비율 u, v부터 한 변 s인 정사각 — 0~1) 이 자리에 늘려 그림 (S20 상품 특징 사진 · 작은 사진 줄)
+        self.items.append(('crop', y, y + h, x, y, w, h, name, (u, v, s)))
+
     def round(self, x, y, w, h, r, color):
         # 모서리가 둥근 채움 (S20 — 유튜브 단추·칩·상자). r이 높이의 반이면 알약 모양, w = h = 2r이면 원
         self.items.append(('round', y, y + h, x, y, w, h, r, color))
@@ -149,7 +153,7 @@ class PageLayout:
         del self.items[start:]
         self.items.append(('icon', y, y + size, x, y, size, 'icons/%s.png' % name, color, fallback))
 
-    def hover(self, kind, x, y, w, h, start, overlay=None, r=None, pad=None, shine=None):
+    def hover(self, kind, x, y, w, h, start, overlay=None, r=None, pad=None, shine=None, color=None):
         # 크롤러 머리가 올라가면 반응하는 곳 (S20, 실제 웹의 마우스 호버처럼) — Page.draw_hovers가 그림
         #   kind 'card'   뒤에 옅은 바탕이 깔림(둥근 모서리 r, 여백 pad — 버튼은 r=0 회색 네모):
         #                 start부터 지금까지 그린 것들을 그 위에 다시 그림. overlay는 그 위에 나타나는 것(⋮ 등)
@@ -157,7 +161,12 @@ class PageLayout:
         #   kind 'link'   링크 카드: overlay(제목 밑줄)가 나타나고 shine(사진 자리 x, y, w, h)이 조금 밝아짐
         self.hovers.append({'kind': kind, 'rect': (x, y, w, h), 'items': list(self.items[start:]), 'overlay': overlay or [],
                             'r': config.HOVER_R if r is None else r, 'pad': config.HOVER_PAD if pad is None else pad,
-                            'shine': shine})
+                            'shine': shine, 'color': color})   # color: 'card' 바탕색 (없으면 스타일의 HOVER)
+
+    def zoom(self, x, y, w, h, name, panel):
+        # 상품 사진 확대 (hover 'zoom'): 크롤러가 사진 (x, y, w, h) 위에 올라가면 panel (x, y, w, h) 자리에 확대
+        self.hovers.append({'kind': 'zoom', 'rect': (x, y, w, h), 'items': [], 'overlay': [], 'r': 0, 'pad': 0,
+                            'shine': None, 'image': name, 'panel': panel})
 
     def underlines(self, start, color):
         # start부터 그린 글·링크 조각 아래 밑줄 (호버 'link'의 overlay로 씀) — 같은 줄의 조각은 한 줄로 이어

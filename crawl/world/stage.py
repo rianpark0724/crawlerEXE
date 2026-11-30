@@ -9,7 +9,7 @@ import re
 from collections import deque
 
 import config
-from ui.draw import (fill_round_rect, round_corners, draw_icon, draw_line, draw_rect, draw_circle, fill_rect, draw_static_text, get_image, text_width, fill_rect_rotated,
+from ui.draw import (fill_round_rect, round_corners, draw_icon, draw_image_part, draw_line, draw_rect, draw_circle, fill_rect, draw_static_text, get_image, text_width, fill_rect_rotated,
                      new_canvas, render_into, copy_texture)
 from world.wiki_layout import WikiLayout
 from world.news_layout import NewsLayout
@@ -294,7 +294,9 @@ class Page:
             if k <= 0.01 or y + h < bottom or y > top:
                 continue
             e = 1 - (1 - k) ** 3                          # 빨리 시작해 부드럽게 멈춤
-            if hv['kind'] == 'link':                      # 링크 카드: 사진이 조금 밝아지고 제목에 밑줄
+            if hv['kind'] == 'zoom':                      # 상품 사진 확대: 사진 위 확대 상자 + 옆에 크게
+                self.draw_zoom(hv, camera, e)
+            elif hv['kind'] == 'link':                      # 링크 카드: 사진이 조금 밝아지고 제목에 밑줄
                 if hv['shine'] is not None:
                     sx, sy, sw, sh = hv['shine']
                     fill_rect(sx, sy - camera.y, sw, sh, (255, 255, 255), config.HOVER_SHINE * e)
@@ -302,8 +304,9 @@ class Page:
                     self.draw_item(it, camera, a, e)
             elif hv['kind'] == 'card':
                 p = hv['pad']
-                fill_round_rect(x - p, y - p - camera.y, w + 2 * p, h + 2 * p, hv['r'], self.style.HOVER, e)
-                bg = tuple(int(b + (c - b) * e) for b, c in zip(self.style.BG, self.style.HOVER))
+                hc = hv.get('color') or self.style.HOVER
+                fill_round_rect(x - p, y - p - camera.y, w + 2 * p, h + 2 * p, hv['r'], hc, e)
+                bg = tuple(int(b + (c - b) * e) for b, c in zip(self.style.BG, hc))
                 for it in hv['items']:
                     if it[0] == 'corners':
                         cx, cy, cw, ch, r = it[3:8]
@@ -319,6 +322,25 @@ class Page:
                 cam = Shifted(camera, (1 - e) * config.HOVER_RISE)
                 for it in hv['overlay']:
                     self.draw_item(it, cam, a, e)
+
+    def draw_zoom(self, hv, camera, e):
+        # 크롤러 머리가 있는 곳을 가운데로 한 확대 상자(사진의 ZOOM_LENS만큼)를 사진 위에 표시하고,
+        # 그 부분을 옆 창(hv['panel'])에 크게 그린다 — 실제 쇼핑몰의 '마우스를 올리면 확대'
+        x, y, w, h = hv['rect']
+        p = self.hover_point
+        if p is None:
+            return
+        lens = config.ZOOM_LENS
+        u = min(max((p[0] - x) / w - lens / 2, 0.0), 1 - lens)              # 확대할 곳 (왼쪽 위 비율)
+        v = min(max(1 - (p[1] - y) / h - lens / 2, 0.0), 1 - lens)
+        u, v = round(u, 2), round(v, 2)                                      # 조금씩 움직일 때 같은 그림을 다시 씀
+        lx, ly = x + u * w, y + (1 - v - lens) * h - camera.y
+        fill_rect(lx, ly, lens * w, lens * h, (255, 255, 255), 0.22 * e)    # 사진 위 확대 상자
+        draw_rect(lx, ly, lens * w, lens * h, 1, (120, 120, 120), e)
+        px, py, pw, ph = hv['panel']
+        fill_rect(px - 1, py - 1 - camera.y, pw + 2, ph + 2, (120, 120, 120), e)
+        fill_rect(px, py - camera.y, pw, ph, self.style.BG, e)
+        draw_image_part(hv['image'], u, v, lens, lens, px, py - camera.y, pw, ph, e)
 
     def draw_item(self, item, camera, a, fade=1.0):
         # 그리기 목록의 한 줄 (글 · 선 · 사각 · 채움 · 둥근 채움 · 모서리 덮개 · 그림 · 링크 · 낚시 · 목표)
@@ -344,6 +366,10 @@ class Page:
             elif kind == 'corners':
                 x, y, w, h, r, color = item[3:]
                 round_corners(x, y - camera.y, w, h, r, color)
+            elif kind == 'crop':
+                x, y, w, h, name, (u, v, s) = item[3:]
+                if not draw_image_part(name, u, v, s, s, x, y - camera.y, w, h, a):
+                    self.draw_image(x, y - camera.y, w, h, name, a)   # 그림이 없음: 빈 자리 표시
             elif kind == 'icon':
                 x, y, size, name, color, fallback = item[3:]
                 if not draw_icon(name, x, y - camera.y, size, size, color, fade):

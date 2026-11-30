@@ -11,7 +11,8 @@ import random
 
 import config
 import sound
-from ui.draw import fill_rect, draw_rect, draw_line, draw_static_text, text_width, get_image, fill_rect_rotated
+from ui.draw import (fill_rect, draw_rect, draw_line, draw_static_text, text_width, get_image, fill_rect_rotated,
+                     fill_triangle, fill_circle, draw_circle)
 from world.enemies import ProtectedBlock
 
 HEAD_BLUE = (40, 110, 200)      # 캡차 머리 띠
@@ -22,6 +23,11 @@ BOX_BROWN = (170, 120, 70)
 VAC_GLASS = (200, 230, 240)     # 백신 주사기 유리
 VAC_LIQUID = (60, 210, 120)     # 백신 약
 ORANGE = (255, 153, 0)
+CART_CHROME = (214, 218, 226)   # 카트 크롬 테두리·손잡이·바퀴살
+CART_WIRE = (150, 156, 168)     # 카트 철망
+CART_MESH = (52, 56, 66)        # 카트 바구니 안 (반투명)
+CART_GRIP = (24, 24, 28)        # 손잡이 고무 · 바퀴
+CART_TAG = (214, 32, 52)        # 할인 꼬리표
 ICONS = {'box': '택배 상자', 'cup': '텀블러', 'umbrella': '우산', 'lamp': '스탠드'}
 
 
@@ -545,21 +551,63 @@ class Cart:
             for x in range(60, config.SCREEN_W - 60, 30):
                 fill_rect(x, sy - 1, 14, 3, config.COLOR_RED, 0.6 * blink)
             return
-        # 카트: 바구니(격자) + 손잡이 + 바퀴 두 개. 지나간 자리에 속도선
-        w, h = config.CART_W, config.CART_H
-        x0, y0 = self.x - w / 2, sy - h / 2
-        for k in range(1, 4):
-            fill_rect(self.x - self.side * (w / 2 + k * 22), sy - 12 + k * 6, 18, 2, (200, 200, 210), 0.5 / k)
-        fill_rect(x0, y0 + 12, w, h - 12, (70, 76, 90))
-        for i in range(1, 5):                                          # 바구니 격자
-            draw_line(x0 + i * w / 5, y0 + 12, x0 + i * w / 5, y0 + h, 1, (150, 156, 170))
-        draw_line(x0, y0 + 12 + (h - 12) / 2, x0 + w, y0 + 12 + (h - 12) / 2, 1, (150, 156, 170))
-        draw_rect(x0, y0 + 12, w, h - 12, 2, ORANGE)
-        hx = x0 if self.side > 0 else x0 + w                           # 손잡이는 뒤쪽
-        draw_line(hx, y0 + h, hx - self.side * 14, y0 + h + 12, 3, (200, 200, 210))
-        for wx in (x0 + 12, x0 + w - 12):
-            fill_rect(wx - 6, y0, 12, 12, (30, 30, 34))
-            draw_rect(wx - 6, y0, 12, 12, 1, (200, 200, 210))
+        draw_cart(self.x, sy, self.side, self.t, self.carrying)
+
+
+def draw_cart(cx, cy, side, t, carrying=False):
+    # 옆에서 본 쇼핑 카트 (S20 다시 그림): 앞이 넓게 벌어진 철망 바구니 + 크롬 테두리 · 뒤로 뻗은 손잡이(검은 손잡이 고무)
+    # · 바닥 받침대 · 도는 바퀴 둘(바퀴살) · 앞에 매달려 흔들리는 빨간 할인 꼬리표 · 덜컹거림 · 뒤로 속도선과 바퀴 불꽃
+    # 좌표는 '앞 = +' 기준(lx, ly)으로 짜고 side(+1 오른쪽으로, -1 왼쪽으로)를 곱해 화면에 놓는다
+    w, h = config.CART_W, config.CART_H
+    bump = abs(math.sin(t * 34)) * 2.5                                 # 바닥 이음매에 덜컹
+    cy += bump
+
+    def at(lx, ly):
+        return cx + side * lx, cy + ly
+    for k in range(1, 5):                                              # 속도선 (뒤로 길게, 점점 흐리게)
+        sx, sy = at(-w / 2 - 10 - k * 20, -h / 2 + 6 + k * 9)
+        fill_rect(min(sx, sx - side * 26), sy, 26, 2, CART_CHROME, 0.55 / k)
+    top, bottom = h / 2, -h / 2 + 17
+    corners = [at(-w / 2 + 4, top), at(w / 2, top + 4), at(w / 2 - 12, bottom), at(-w / 2 + 12, bottom)]
+    fill_triangle(corners[0], corners[1], corners[2], CART_MESH, 1.0)    # 바구니 (뒤 위 · 앞 위 · 앞 아래 · 뒤 아래)
+    fill_triangle(corners[0], corners[2], corners[3], CART_MESH, 1.0)
+    for i in range(1, 6):                                              # 철망 세로줄: 위 모서리와 아래 모서리를 같은 비율로 이음
+        k = i / 6
+        (ax, ay), (bx, by) = corners[0], corners[1]
+        (dx, dy), (ex, ey) = corners[3], corners[2]
+        draw_line(ax + (bx - ax) * k, ay + (by - ay) * k, dx + (ex - dx) * k, dy + (ey - dy) * k, 1, CART_WIRE)
+    for k in (0.35, 0.68):                                             # 철망 가로줄
+        (ax, ay), (dx, dy) = corners[0], corners[3]
+        (bx, by), (ex, ey) = corners[1], corners[2]
+        draw_line(ax + (dx - ax) * k, ay + (dy - ay) * k, bx + (ex - bx) * k, by + (ey - by) * k, 1, CART_WIRE)
+    for i in range(4):                                                 # 크롬 테두리
+        (ax, ay), (bx, by) = corners[i], corners[(i + 1) % 4]
+        draw_line(ax, ay, bx, by, 3 if i == 0 else 2, CART_CHROME)
+    hx, hy = at(-w / 2 - 12, top + 12)                                 # 손잡이: 뒤 위 모서리에서 뒤로 비스듬히 + 검은 고무
+    draw_line(corners[0][0], corners[0][1], hx, hy, 3, CART_CHROME)
+    gx, gy = at(-w / 2 - 20, top + 15)
+    draw_line(hx, hy, gx, gy, 6, CART_GRIP)
+    rail = -h / 2 + 7                                                  # 바닥 받침대: 바구니 아래 다리 둘 + 가로대
+    draw_line(*at(-w / 2 + 14, bottom), *at(-w / 2 + 16, rail), 2, CART_CHROME)
+    draw_line(*at(w / 2 - 14, bottom), *at(w / 2 - 18, rail), 2, CART_CHROME)
+    draw_line(*at(-w / 2 + 10, rail), *at(w / 2 - 10, rail), 2, CART_CHROME)
+    spin = -side * t * 22                                              # 바퀴가 굴러가는 방향으로 돎
+    for lx in (-w / 2 + 16, w / 2 - 18):
+        wx, wy = at(lx, rail - 6)
+        fill_circle(wx, wy, 7, CART_GRIP)
+        draw_circle(wx, wy, 7, 1, CART_CHROME)
+        for a in (spin, spin + math.pi / 2):
+            draw_line(wx - math.cos(a) * 5, wy - math.sin(a) * 5, wx + math.cos(a) * 5, wy + math.sin(a) * 5, 1, CART_CHROME)
+        if int(t * 30) % 3 == 0:                                       # 바퀴 뒤 작은 불꽃
+            fill_rect(wx - side * 10, wy - 6, 3, 2, (255, 210, 120), 0.8)
+    swing = math.sin(t * 12) * 0.35                                    # 앞에 매달린 할인 꼬리표 (흔들림)
+    tx, ty = at(w / 2 - 2, top - 2)
+    ex, ey = tx + side * math.sin(swing) * 10, ty - math.cos(swing) * 10
+    draw_line(tx, ty, ex, ey, 1, CART_CHROME)
+    fill_rect(ex - 7, ey - 14, 14, 14, CART_TAG)
+    draw_static_text(ex - 4, ey - 12, '%', 10, (255, 255, 255), 1.0, 'bold')
+    if carrying:                                                       # 실려 가는 중: 바구니 위로 '담김' 반짝
+        draw_static_text(cx - 14, cy + h / 2 + 18, '담김!', 12, CART_TAG, 0.6 + 0.4 * math.sin(t * 20), 'bold')
 
 
 class CartRush:

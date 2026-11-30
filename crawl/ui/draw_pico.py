@@ -89,6 +89,19 @@ def fill_disc(x, y, r, color, alpha=1.0):
     draw_round(disc_tex, x, y, r, color, alpha)
 
 
+def draw_image_part(name, u, v, us, vs, x, y, w, h, alpha=1.0):
+    # 그림의 일부(왼쪽 위에서 비율 u, v부터 폭 us, 높이 vs — 0~1)를 화면 (x, y, w, h)에 늘려 그림 (S20 상품 사진 확대).
+    # 그림이 없으면 False
+    image = get_image(name)
+    if image is None:
+        return False
+    sw, sh = max(1, int(image.w * us)), max(1, int(image.h * vs))
+    left, top = int(image.w * u), int(image.h * v)
+    image.opacify(alpha)
+    image.clip_draw_to_origin(left, image.h - top - sh, sw, sh, x, y, w, h)
+    return True
+
+
 def draw_icon(name, x, y, w, h, color, alpha=1.0):
     # 아이콘 (S20): 흰 그림에 색을 입혀 그림 (모드마다 글색으로). 그림이 없으면 False — 그린 쪽이 대신 도형으로
     image = get_image(name)
