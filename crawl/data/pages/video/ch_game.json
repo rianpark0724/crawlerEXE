@@ -1,0 +1,41 @@
+{
+  "title": "공략왕 게임채널",
+  "kind": "channel",
+  "handle": "@gonglyak_king",
+  "subs": "구독자 38.2만명",
+  "count": "동영상 412개",
+  "about": "보스 패턴 분석부터 노히트 공략까지. 매주 화·금 저녁 7시 업로드.",
+  "banner": {
+    "image": "video/game_boss.png",
+    "crop": [
+      0.0,
+      0.2
+    ]
+  },
+  "videos": [
+    {
+      "title": "[[보스 3페이즈 노히트 공략 · 패턴 전부 정리]]",
+      "image": "video/game_boss.png",
+      "channel": "공략왕 게임채널",
+      "views": "조회수 87만회",
+      "date": "3일 전",
+      "duration": "18:24"
+    },
+    {
+      "title": "[[2페이즈 빔 피하는 타이밍 정리 (초보용)]]",
+      "image": "video/s_boss.png",
+      "channel": "공략왕 게임채널",
+      "views": "조회수 21만회",
+      "date": "2주 전",
+      "duration": "8:12"
+    },
+    {
+      "title": "[[보스 공략 라이브 다시보기 · 실패 47번]]",
+      "image": "video/mystery.png",
+      "channel": "공략왕 게임채널",
+      "views": "조회수 9.8만회",
+      "date": "1개월 전",
+      "duration": "2:41:05"
+    }
+  ]
+}

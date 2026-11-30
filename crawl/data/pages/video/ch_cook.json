@@ -1,0 +1,41 @@
+{
+  "title": "자취요리 연구소",
+  "kind": "channel",
+  "handle": "@jachi_lab",
+  "subs": "구독자 52만명",
+  "count": "동영상 286개",
+  "about": "냉장고 속 재료로 10분 안에. 혼자 사는 사람을 위한 한 그릇 요리.",
+  "banner": {
+    "image": "video/cook_rice.png",
+    "crop": [
+      0.0,
+      0.35
+    ]
+  },
+  "videos": [
+    {
+      "title": "[[자취생 10분 김치볶음밥 (계란 반숙 꿀팁)]]",
+      "image": "video/cook_rice.png",
+      "channel": "자취요리 연구소",
+      "views": "조회수 41만회",
+      "date": "1주 전",
+      "duration": "9:58"
+    },
+    {
+      "title": "[[편의점 재료로 만드는 부대찌개]]",
+      "image": "video/s_cvs.png",
+      "channel": "자취요리 연구소",
+      "views": "조회수 33만회",
+      "date": "3주 전",
+      "duration": "11:04"
+    },
+    {
+      "title": "[[계란 하나로 반찬 3가지]]",
+      "image": "video/s_egg.png",
+      "channel": "자취요리 연구소",
+      "views": "조회수 61만회",
+      "date": "2개월 전",
+      "duration": "7:36"
+    }
+  ]
+}

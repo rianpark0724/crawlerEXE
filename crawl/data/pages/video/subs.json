@@ -1,0 +1,56 @@
+{
+  "title": "구독",
+  "kind": "subs",
+  "guide_on": "구독",
+  "heading": "최신순",
+  "videos": [
+    {
+      "title": "[[크롤러 처음 키워봤습니다 · 사각형 지네 입양 브이로그]]",
+      "image": "video/vlog.png",
+      "channel": "웹동 일상",
+      "views": "조회수 41만회",
+      "date": "6시간 전",
+      "duration": "12:40"
+    },
+    {
+      "title": "[[보스 3페이즈 노히트 공략 · 패턴 전부 정리]]",
+      "image": "video/game_boss.png",
+      "channel": "공략왕 게임채널",
+      "views": "조회수 87만회",
+      "date": "3일 전",
+      "duration": "18:24"
+    },
+    {
+      "title": "[[링크 먹는 사각형 실제로 찍혔습니다 (제보 영상 분석)]]",
+      "image": "video/mystery.png",
+      "channel": "미스터리 웹",
+      "views": "조회수 230만회",
+      "date": "4일 전",
+      "duration": "14:05"
+    },
+    {
+      "title": "[[하루 15분 홈트 · 층간소음 없는 버전]]",
+      "image": "video/gym_home.png",
+      "channel": "홈트레이닝 매일",
+      "views": "조회수 110만회",
+      "date": "2일 전",
+      "duration": "15:30"
+    },
+    {
+      "title": "[[자취생 10분 김치볶음밥 (계란 반숙 꿀팁)]]",
+      "image": "video/cook_rice.png",
+      "channel": "자취요리 연구소",
+      "views": "조회수 41만회",
+      "date": "1주 전",
+      "duration": "9:58"
+    },
+    {
+      "title": "[[3만 원대 무선 키보드 5종 비교 리뷰]]",
+      "image": "video/tech_keyboard.png",
+      "channel": "가성비 리뷰",
+      "views": "조회수 62만회",
+      "date": "5일 전",
+      "duration": "14:37"
+    }
+  ]
+}

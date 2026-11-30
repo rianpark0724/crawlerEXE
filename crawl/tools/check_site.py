@@ -23,13 +23,41 @@ def strings(value, out):
             strings(v, out)
 
 
-def all_text(doc):
-    # 문서에서 링크가 들어갈 수 있는 모든 글 (제목 빼고 전부) + 뉴스 관련 기사 카드
+def layout_constants(name, keys):
+    # 레이아웃 파일의 목록 상수를 읽어 옴 (게임 코드를 불러오지 않고 글로 읽음 — 그리기 모듈을 띄우지 않으려고)
+    import ast
+    with open(os.path.join(BASE, 'world', name), encoding='utf-8') as f:
+        tree = ast.parse(f.read())
+    out = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id in keys:
+            out[node.targets[0].id] = ast.literal_eval(node.value)
+    return out
+
+
+def layout_links(doc, layout, titles):
+    # 레이아웃이 문서 글 밖에서 그려 넣는 링크 (S20) — 대상 문서가 있을 때만 링크가 되므로 있는 것만
+    #   동영상: 홈·구독·채널 화면의 왼쪽 안내 바 항목 · 구독 채널, 카드·시청 화면의 채널 이름
+    #   메일: 왼쪽 폴더 목록
+    found = []
+    if layout == 'video':
+        c = layout_constants('video_layout.py', ('GUIDE', 'SUBSCRIBED'))
+        if doc.get('kind') in ('home', 'subs', 'channel'):
+            found += [target for group in c['GUIDE'] for label, target, icon in group] + c['SUBSCRIBED']
+        found += [doc.get('channel', '')] + [card.get('channel', '') for key in ('videos', 'more') for card in doc.get(key, [])]
+    elif layout == 'mail':
+        found += [name for name, icon in layout_constants('mail_layout.py', ('FOLDERS',))['FOLDERS']]
+    return ['[[%s]]' % t for t in found if t in titles and t != doc.get('title')]
+
+
+def all_text(doc, layout=None, titles=()):
+    # 문서에서 링크가 들어갈 수 있는 모든 글 (제목 빼고 전부) + 뉴스 관련 기사 카드 + 레이아웃이 넣는 링크
     texts = []
     for key, value in doc.items():
         if key not in ('title', 'related'):
             strings(value, texts)
     texts += ['[[%s]]' % card['title'] for card in doc.get('related', [])]
+    texts += layout_links(doc, doc.get('layout', layout), titles)
     return ' '.join(texts)
 
 
@@ -49,7 +77,7 @@ def main(site_id):
     graph = {}
     for title, doc in docs.items():
         blue = []
-        for m in LINK.finditer(all_text(doc)):
+        for m in LINK.finditer(all_text(doc, site.get('layout'), titles)):
             target = m.group(2)
             if not m.group(1) and target in titles and target != title and target not in blue:
                 blue.append(target)
@@ -137,7 +165,7 @@ def overview():
         thin = []
         for title, doc in docs.items():
             n_blue = 0
-            for m in FULL.finditer(all_text(doc)):
+            for m in FULL.finditer(all_text(doc, site.get('layout'), docs)):
                 mark, target = m.group(1), m.group(2)
                 if mark == '!':
                     red += 1

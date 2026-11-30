@@ -1,0 +1,42 @@
+{
+  "title": "미스터리 웹",
+  "kind": "channel",
+  "handle": "@mystery_web",
+  "subs": "구독자 12.4만명",
+  "count": "동영상 97개",
+  "about": "웹 곳곳에서 들어온 제보를 프레임 단위로 분석합니다. 제보는 메일로.",
+  "banner": {
+    "image": "video/mystery.png",
+    "crop": [
+      0.0,
+      0.3
+    ]
+  },
+  "section": "인기 동영상",
+  "videos": [
+    {
+      "title": "[[링크 먹는 사각형 실제로 찍혔습니다 (제보 영상 분석)]]",
+      "image": "video/mystery.png",
+      "channel": "미스터리 웹",
+      "views": "조회수 230만회",
+      "date": "4일 전",
+      "duration": "14:05"
+    },
+    {
+      "title": "[[되돌리기 봇 vs 크롤러, 1시간 관찰 결과 (4K)]]",
+      "image": "video/observe.png",
+      "channel": "페이지 생태 연구소",
+      "views": "조회수 96만회",
+      "date": "2주 전",
+      "duration": "1:02:18"
+    },
+    {
+      "title": "[[새벽 3시에만 열리는 페이지가 있다?]]",
+      "image": "video/deco_edit.png",
+      "channel": "미스터리 웹",
+      "views": "조회수 44만회",
+      "date": "5개월 전",
+      "duration": "18:30"
+    }
+  ]
+}

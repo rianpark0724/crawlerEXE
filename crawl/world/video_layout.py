@@ -15,6 +15,10 @@
 #   카드 = {title([[영상 제목]] — 그 문서가 있으면 파란 링크, 없으면 보통 글), image, channel(표기 글), views, date, duration}
 #   guide_on: 안내 바에서 지금 화면 항목 ('홈' 등)
 #
+# 구독 (kind: subs, S20) — title '구독'. 구독 채널 프로필 줄 + heading?('최신순') + videos: [카드]
+# 채널 (kind: channel, S20) — title = 채널 이름 (시청·피드의 channel 글과 같게 쓰면 그곳이 이 채널 링크가 됨)
+#   handle('@아이디'), subs, count('동영상 48개'), about(소개 표기 글), banner {image, crop: [u, v]}(그림의 가로 띠), section?, videos: [카드]
+#
 # 쇼츠 화면 (kind: shorts, S15-2) — 세로 카드가 위아래로 쌓인 피드. 화면에 카드 하나가 가운데, 재생 막대가 차면 다음 카드로
 #   cards: [{image, channel, title, tags, full, likes, comments}]
 #          title·tags는 표기 글 (해시태그에 [[링크]]·{{키워드 자리}} 가능), full은 '전체 동영상' 링크 표기 ([[시청 페이지|▶ 전체 동영상 보기]])
@@ -54,6 +58,7 @@ HOME_CHIPS = ['전체', '음악', '게임', '요리', '브이로그', '실시간
 # 안내 바 항목 (보일 글, 링크 대상 문서 제목, 아이콘) — 대상 문서가 없으면 보통 글
 GUIDE = [[('홈', 'W·E·B 튜브 홈', 'home'), ('Shorts', '쇼츠: 보스전 마지막 1HP 역전', 'shorts'), ('구독', '구독', 'social')],
          [('시청 기록', '시청 기록', 'snooze'), ('나중에 볼 동영상', '나중에 볼 동영상', 'save'), ('좋아요 표시한 동영상', '좋아요 표시한 동영상', 'like')]]
+CHANNEL_TABS = ['홈', '동영상', 'Shorts', '재생목록', '커뮤니티']
 SUBSCRIBED = ['공략왕 게임채널', '자취요리 연구소', '미스터리 웹', '홈트레이닝 매일', '가성비 리뷰']
 
 
@@ -78,6 +83,10 @@ class VideoLayout(PageLayout):
             return self.shorts_page(doc, top)
         if doc['kind'] == 'home':
             return self.home_page(doc, top)                       # 홈 피드 (S20)
+        if doc['kind'] == 'subs':
+            return self.subs_page(doc, top)                       # 구독 (S20)
+        if doc['kind'] == 'channel':
+            return self.channel_page(doc, top)                    # 채널 (S20)
         main = self.watch_main(doc, y - 24)
         side = self.sidebar(doc, y - 24)
         y = self.exit_box(min(main, side) - 10)
@@ -227,7 +236,10 @@ class VideoLayout(PageLayout):
         mid = y - 22
         self.circle(x, mid - 20, 40, (60, 120, 160))
         self.text_mid(x + 12, mid, doc['channel'].strip('[]')[:1], 16, 'bold', ON_DARK)
-        self.paragraph('**' + doc['channel'] + '**', x + 52, mid + 20, 220, 15, FG, 22)
+        ch = doc['channel']
+        if '[[' not in ch and ch in self.titles:
+            ch = '[[%s]]' % ch                                             # 채널 문서가 있으면 채널 이름이 링크 (S20)
+        self.paragraph(ch if '[[' in ch else '**' + ch + '**', x + 52, mid + 20, 220, 15, FG, 22)
         self.text_mid(x + 52, mid - 10, doc['subs'], 12, 'ui', SUB)
         bx = x + 52 + max(text_width(doc['subs'], 12), 120) + 24
         self.round(bx, mid - 18, 66, 36, 18, BTN_BG)
@@ -483,6 +495,8 @@ class VideoLayout(PageLayout):
             bottom = ty - 36
         else:
             name = c.get('channel', 'W·E·B 채널')
+            if '[[' not in name and name in self.titles:
+                name = '[[%s]]' % name                                       # 채널 문서가 있으면 채널 이름이 링크
             shown = name.split('|')[-1].strip('[]')
             self.circle(x, cy - 36, 36, avatar_color(shown))
             self.text_mid(x + 18 - text_width(shown[:1], 14, 'bold') / 2, cy - 18, shown[:1], 14, 'bold', ON_DARK)
@@ -525,6 +539,74 @@ class VideoLayout(PageLayout):
             lowest = min(lowest, ty - 20)
         self.line(x, lowest - 16, x + w, lowest - 16, 1, LINE)
         return lowest - 36
+
+
+    # ── 구독 (kind: subs, S20) ──
+    def subs_page(self, doc, top):
+        # 왼쪽 안내 바 + 구독 채널 프로필 줄(채널 문서가 있으면 이름이 링크) → '최신순' 머리 → 영상 카드 3열
+        side = self.guide(doc, top)
+        x0, w = FEED_X, config.SCREEN_W - FEED_X - 24
+        y = top - self.HEADER_H - 24
+        cx = x0
+        for name in SUBSCRIBED:
+            start = len(self.items)
+            self.circle(cx + 22, y - 76, 76, avatar_color(name))
+            self.text_mid(cx + 60 - text_width(name[:1], 26, 'bold') / 2, y - 38, name[:1], 26, 'bold', ON_DARK)
+            label = self.guide_link(name, name)
+            self.paragraph(label, cx + (120 - min(120, text_width(name, 13))) / 2, y - 88, 120, 13, FG, 20)
+            self.hover('card', cx, y - 112, 120, 112, start, r=12, pad=4)
+            cx += 140
+        self.text_mid(x0 + w - 40, y - 40, '전체', 14, 'bold', self.LINK)
+        y -= 140
+        self.text_mid(x0, y - 14, doc.get('heading', '최신순'), 20, 'bold', FG)
+        self.round(x0 + w - 70, y - 30, 70, 32, 16, SURFACE)
+        self.text_mid(x0 + w - 52, y - 14, '관리', 14, 'bold', FG)
+        y = self.video_grid(doc.get('videos', []), x0, y - 46, w)
+        return self.exit_box(min(y, side) - 10) - 40
+
+    # ── 채널 (kind: channel, S20) ──
+    def channel_page(self, doc, top):
+        # 왼쪽 안내 바 + 배너(채널 영상 그림의 가로 띠) · 큰 프로필 · 이름 · '@아이디 · 구독자 · 동영상 수' · 소개 · 구독 단추
+        # · 탭 줄(지금 탭 밑줄) · 영상 카드 3열
+        side = self.guide(doc, top)
+        x0, w = FEED_X, config.SCREEN_W - FEED_X - 24
+        y = top - self.HEADER_H - 12
+        b = doc.get('banner')
+        if b:
+            bh = 150
+            self.fill(x0, y - bh, w, bh, SURFACE)
+            u, v = b.get('crop', [0.0, 0.3])[:2]
+            self.crop(x0, y - bh, w, bh, b['image'], u, v, 1.0 - u, (1.0 - u) * (bh / w) * 16 / 9)   # 16:9 그림에서 같은 비율의 가로 띠
+            self.corners(x0, y - bh, w, bh, 14, BG)
+            y -= bh + 20
+        name = doc['title']
+        self.circle(x0, y - 140, 140, avatar_color(name))
+        self.text_mid(x0 + 70 - text_width(name[:1], 52, 'bold') / 2, y - 70, name[:1], 52, 'bold', ON_DARK)
+        tx = x0 + 168
+        self.text_mid(tx, y - 22, name, 30, 'bold', FG)
+        self.text_mid(tx, y - 58, '%s · %s · %s' % (doc.get('handle', '@web'), doc.get('subs', '구독자 1만명'), doc.get('count', '동영상 100개')),
+                      14, 'ui', SUB)
+        ty = self.paragraph(doc.get('about', ''), tx, y - 72, w - 200, 14, SUB, 22) if doc.get('about') else y - 80
+        start = len(self.items)
+        self.round(tx, ty - 46, 70, 36, 18, BTN_BG)
+        self.text_mid(tx + 18, ty - 28, '구독', 14, 'bold', BTN_FG)
+        self.hover('card', tx, ty - 46, 70, 36, start, r=18, pad=2)
+        y = min(y - 160, ty - 70)
+        cx = x0
+        for i, tab in enumerate(CHANNEL_TABS):                            # 탭 줄: 지금 탭(홈)은 굵게 + 밑줄
+            tw = text_width(tab, 15, 'bold')
+            start = len(self.items)
+            self.text_mid(cx, y - 18, tab, 15, 'bold', FG if i == 0 else SUB)
+            if i == 0:
+                self.fill(cx, y - 40, tw, 3, FG)
+            else:
+                self.hover('card', cx - 8, y - 34, tw + 16, 32, start, r=8, pad=0)
+            cx += tw + 40
+        self.line(x0, y - 40, x0 + w, y - 40, 1, LINE)
+        y -= 64
+        self.text_mid(x0, y - 12, doc.get('section', '동영상'), 20, 'bold', FG)
+        y = self.video_grid(doc.get('videos', []), x0, y - 40, w)
+        return self.exit_box(min(y, side) - 10) - 40
 
 
     # ── 쇼츠 화면 ──

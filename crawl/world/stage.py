@@ -367,8 +367,8 @@ class Page:
                 x, y, w, h, r, color = item[3:]
                 round_corners(x, y - camera.y, w, h, r, color)
             elif kind == 'crop':
-                x, y, w, h, name, (u, v, s) = item[3:]
-                if not draw_image_part(name, u, v, s, s, x, y - camera.y, w, h, a):
+                x, y, w, h, name, (u, v, s, vs) = item[3:]
+                if not draw_image_part(name, u, v, s, vs, x, y - camera.y, w, h, a):
                     self.draw_image(x, y - camera.y, w, h, name, a)   # 그림이 없음: 빈 자리 표시
             elif kind == 'icon':
                 x, y, size, name, color, fallback = item[3:]

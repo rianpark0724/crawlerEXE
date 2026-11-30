@@ -134,9 +134,10 @@ class PageLayout:
     def image(self, x, y, w, h, name):
         self.items.append(('image', y, y + h, x, y, w, h, name))
 
-    def crop(self, x, y, w, h, name, u, v, s):
-        # 그림의 일부만 (왼쪽 위에서 비율 u, v부터 한 변 s인 정사각 — 0~1) 이 자리에 늘려 그림 (S20 상품 특징 사진 · 작은 사진 줄)
-        self.items.append(('crop', y, y + h, x, y, w, h, name, (u, v, s)))
+    def crop(self, x, y, w, h, name, u, v, s, vs=None):
+        # 그림의 일부만 (왼쪽 위에서 비율 u, v부터 폭 s · 높이 vs — 0~1, vs가 없으면 s와 같음) 이 자리에 늘려 그림
+        # (S20 상품 특징 사진 · 작은 사진 줄 · 채널 배너)
+        self.items.append(('crop', y, y + h, x, y, w, h, name, (u, v, s, s if vs is None else vs)))
 
     def round(self, x, y, w, h, r, color):
         # 모서리가 둥근 채움 (S20 — 유튜브 단추·칩·상자). r이 높이의 반이면 알약 모양, w = h = 2r이면 원
